@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>주문 조회 | 꽃밥순자</title>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <div class="announcement">
+    Handmade with Love ♡
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">꽃밥순자 ✿</a>
+
+      <nav class="desktop-nav">
+        <a href="index.html">HOME</a>
+        <a href="products.html">SHOP</a>
+        <a href="order.html">ORDER</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="cart.html">장바구니</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-container">
+
+    <div class="page-heading">
+      <p class="eyebrow">MY LITTLE ORDER</p>
+      <h1>Order Tracking</h1>
+      <p>꽃밥순자의 작품이 어디쯤 왔는지 확인해 보세요.</p>
+    </div>
+
+    <section class="order-lookup-card">
+
+      <h2>주문 조회</h2>
+
+      <form id="orderLookupForm">
+
+        <div class="form-group">
+          <label for="orderId">주문번호</label>
+          <input
+            type="number"
+            id="orderId"
+            min="1"
+            step="1"
+            required
+            placeholder="주문번호 입력"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="lookupToken">주문 조회키</label>
+          <input
+            type="text"
+            id="lookupToken"
+            required
+            autocomplete="off"
+            placeholder="주문 시 발급받은 조회키"
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+          주문 조회하기
+        </button>
+
+        <p id="lookupMessage" role="status"></p>
+
+      </form>
+
+      <div id="orderResult" aria-live="polite"></div>
+
+    </section>
+
+  </main>
+
+  <footer class="footer simple-footer">
+    <h2>꽃밥순자 ✿</h2>
+    <p>손끝에서 피어나는 작은 행복</p>
+  </footer>
+
+  <script>
+    const form = document.getElementById("orderLookupForm");
+    const resultBox = document.getElementById("orderResult");
+    const message = document.getElementById("lookupMessage");
+
+    const money = value =>
+      Number(value).toLocaleString("ko-KR") + "원";
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      message.textContent = "";
+      resultBox.replaceChildren();
+
+      const orderId = Number(
+        document.getElementById("orderId").value
+      );
+
+      const lookupToken = document.getElementById("lookupToken").value.trim();
+
+      if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+        message.textContent = "올바른 주문번호를 입력하세요.";
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/orders/lookup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            order_id: orderId,
+            lookup_token: lookupToken
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "주문 조회에 실패했습니다.");
+        }
+
+        resultBox.innerHTML = `
+          <div class="order-result">
+            <h3>주문번호 #${data.id}</h3>
+
+            <div class="order-result-row">
+              <span>주문 상태</span>
+              <strong class="order-status-badge">
+                ${escapeHTML(data.status)}
+              </strong>
+            </div>
+
+            <div class="order-result-row">
+              <span>주문일</span>
+              <span>${escapeHTML(data.created_at)}</span>
+            </div>
+
+            <h4>주문 상품</h4>
+
+            ${data.items.map(item => `
+              <div class="order-result-row">
+                <span>
+                  ${escapeHTML(item.product_name)}
+                  × ${item.quantity}
+                </span>
+                <strong>${money(item.price * item.quantity)}</strong>
+              </div>
+            `).join("")}
+
+            <div class="order-result-row order-result-total">
+              <span>총 주문 금액</span>
+              <strong>${money(data.total_amount)}</strong>
+            </div>
+
+            <h4>배송 정보</h4>
+
+            <div class="order-result-row">
+              <span>택배사</span>
+              <span>${escapeHTML(data.shipping_company || "아직 등록되지 않았어요.")}</span>
+            </div>
+
+            <div class="order-result-row">
+              <span>송장번호</span>
+              <span>${escapeHTML(data.tracking_number || "아직 등록되지 않았어요.")}</span>
+            </div>
+          </div>
+        `;
+
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+  </script>
+
+</body>
+</html>

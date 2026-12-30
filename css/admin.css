@@ -1,0 +1,587 @@
+:root {
+  --cream: #fbf7f2;
+  --pink: #e9cbc7;
+  --rose: #ac7779;
+  --brown: #51413e;
+  --border: #eaded6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--brown);
+  font-family: "Malgun Gothic", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 로그인 */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(135deg, #f7e6df, #fbf7f2);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: white;
+  padding: 45px 35px;
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 15px 50px #8d6a641a;
+}
+
+.login-flower {
+  font-size: 45px;
+  color: var(--rose);
+}
+
+.login-card h1 {
+  color: var(--rose);
+  margin-bottom: 5px;
+}
+
+.login-card > p {
+  color: #927f78;
+  font-size: 13px;
+  margin-bottom: 30px;
+}
+
+.login-card form {
+  text-align: left;
+}
+
+.login-card label {
+  display: block;
+  font-size: 13px;
+  margin: 15px 0 7px;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.login-card button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 25px;
+  background: var(--rose);
+  color: white;
+  border: none;
+  border-radius: 8px;
+}
+
+.login-card > a {
+  display: inline-block;
+  margin-top: 25px;
+  font-size: 12px;
+  color: #927f78;
+}
+
+#message {
+  color: #b44c55;
+  font-size: 12px;
+}
+
+/* 관리자 헤더 */
+
+.admin-header {
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 20px 5%;
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.admin-logo {
+  font-size: 23px;
+  font-weight: bold;
+  color: var(--rose);
+}
+
+.admin-header > div {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.shop-link {
+  font-size: 12px;
+}
+
+.logout-btn {
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+/* 관리자 콘텐츠 */
+
+.admin-container {
+  max-width: 1150px;
+  margin: auto;
+  padding: 45px 20px 100px;
+}
+
+.admin-title {
+  margin-bottom: 35px;
+}
+
+.admin-title > p {
+  color: var(--rose);
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+
+.admin-title h1 {
+  font-size: 32px;
+  margin: 10px 0;
+}
+
+.admin-title span {
+  color: #927f78;
+  font-size: 13px;
+}
+
+.admin-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 30px;
+  margin-bottom: 30px;
+  box-shadow: 0 8px 25px #8d6a640d;
+}
+
+.admin-card h2 {
+  font-size: 21px;
+  margin: 0 0 25px;
+}
+
+/* 입력 폼 */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.field {
+  margin-bottom: 22px;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 13px;
+  background: #fffdfa;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--brown);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+/* 이미지 미리보기 */
+
+.image-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.preview-item {
+  width: 110px;
+  position: relative;
+}
+
+.preview-item img {
+  width: 110px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #f1e1db;
+}
+
+.preview-item button {
+  width: 100%;
+  margin-top: 5px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: white;
+  font-size: 11px;
+}
+
+/* 버튼 */
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.primary-btn,
+.secondary-btn {
+  border-radius: 8px;
+  padding: 13px 25px;
+  border: 1px solid var(--rose);
+}
+
+.primary-btn {
+  background: var(--rose);
+  color: white;
+}
+
+.secondary-btn {
+  background: white;
+  color: var(--rose);
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+#formMessage {
+  color: var(--rose);
+  font-size: 13px;
+}
+
+/* 상품 목록 */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+th,
+td {
+  padding: 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+th {
+  background: #fbf5f0;
+  color: #927f78;
+}
+
+.table-image {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.small-btn {
+  padding: 7px 12px;
+  margin: 3px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 6px;
+}
+
+.small-btn.danger {
+  color: #b44c55;
+}
+
+/* 모바일 */
+
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 15px;
+  }
+
+  .admin-logo {
+    font-size: 19px;
+  }
+
+  .admin-container {
+    padding: 30px 15px 70px;
+  }
+
+  .admin-card {
+    padding: 20px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .admin-title h1 {
+    font-size: 26px;
+  }
+
+  .shop-link {
+    display: none;
+  }
+
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    width: 100%;
+  }
+}
+
+/* =========================
+   주문 관리
+========================= */
+
+.admin-description {
+  color: #927f78;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.order-status {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fffdfa;
+  color: var(--brown);
+  min-width: 105px;
+}
+
+.order-status:focus {
+  outline: 2px solid var(--rose);
+}
+
+#refreshOrders {
+  margin-bottom: 20px;
+}
+
+#orderRows td {
+  vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+  #orderRows td {
+    font-size: 12px;
+  }
+
+  .order-status {
+    min-width: 95px;
+  }
+}
+
+/* =========================
+   주문 관리 디자인
+========================= */
+
+.order-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.order-section-header h2 {
+  margin-bottom: 5px;
+}
+
+.order-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 25px;
+}
+
+.order-filter-btn {
+  padding: 9px 15px;
+  border: 1px solid var(--border);
+  border-radius: 25px;
+  background: white;
+  color: var(--brown);
+  font-size: 12px;
+}
+
+.order-filter-btn.active {
+  background: var(--rose);
+  border-color: var(--rose);
+  color: white;
+}
+
+.order-table {
+  min-width: 750px;
+}
+
+.order-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(35, 28, 27, .65);
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.order-modal[hidden] {
+  display: none;
+}
+
+.order-modal-content {
+  width: 100%;
+  max-width: 760px;
+  margin: 30px auto;
+  background: white;
+  border-radius: 18px;
+  padding: 30px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.15);
+}
+
+.order-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 15px;
+  margin-bottom: 25px;
+}
+
+.order-modal-header h2 {
+  margin: 0;
+  font-size: 23px;
+}
+
+.modal-close {
+  border: none;
+  background: #f3e8e3;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+}
+
+.order-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.order-detail-group {
+  background: #fbf7f2;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.order-detail-group h3 {
+  font-size: 16px;
+  margin: 0 0 15px;
+}
+
+.order-detail-group p {
+  font-size: 13px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.order-detail-group label {
+  display: block;
+  font-size: 13px;
+  margin: 15px 0 7px;
+}
+
+.order-detail-group input,
+.order-detail-group select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+}
+
+.order-detail-group button {
+  margin-top: 15px;
+}
+
+.order-product-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.order-product-total {
+  text-align: right;
+  font-weight: bold;
+  margin-top: 20px;
+}
+
+@media (max-width: 768px) {
+  .order-section-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .order-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .order-modal {
+    padding: 10px;
+  }
+
+  .order-modal-content {
+    padding: 20px 15px;
+    margin: 10px auto;
+  }
+
+  .order-detail-group {
+    padding: 15px;
+  }
+}

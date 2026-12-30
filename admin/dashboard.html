@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>상품 관리 | 꽃밥순자</title>
+
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+
+<body>
+
+  <header class="admin-header">
+    <a href="/admin" class="admin-logo">꽃밥순자 ✿</a>
+
+    <div>
+      <a href="/" class="shop-link">쇼핑몰 보기 ↗</a>
+      <button id="logoutBtn" type="button" class="logout-btn">
+        로그아웃
+      </button>
+    </div>
+  </header>
+
+  <main class="admin-container">
+
+    <div class="admin-title">
+      <p>KKOTBAP ADMIN</p>
+      <h1>상품 관리</h1>
+      <span>꽃밥순자의 작품을 등록하고 관리하세요.</span>
+    </div>
+
+    <section class="admin-card">
+
+      <h2 id="formTitle">새 상품 등록</h2>
+
+      <form id="productForm">
+
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="name">상품명</label>
+            <input id="name" required maxlength="150">
+          </div>
+
+          <div class="field">
+            <label for="category">카테고리</label>
+            <select id="category">
+              <option value="뜨개">뜨개 소품</option>
+              <option value="도자기">도자기</option>
+              <option value="그림">그림</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="price">판매 가격</label>
+            <input id="price" type="number" min="0" step="1" required>
+          </div>
+
+          <div class="field">
+            <label for="stock">재고 수량</label>
+            <input id="stock" type="number" min="0" step="1" required>
+          </div>
+
+          <div class="field">
+            <label for="status">판매 상태</label>
+            <select id="status">
+              <option value="판매중">판매 중</option>
+              <option value="품절">품절</option>
+              <option value="숨김">숨김</option>
+            </select>
+          </div>
+
+        </div>
+
+        <div class="field">
+          <label for="description">상품 설명</label>
+          <textarea id="description" rows="4"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="mainImage">대표 이미지</label>
+          <input id="mainImage" type="file" accept="image/jpeg,image/png,image/webp">
+          <div id="mainPreview" class="image-preview"></div>
+        </div>
+
+        <div class="field">
+          <label for="detailImages">상세 이미지 (여러 장 선택 가능)</label>
+          <input
+            id="detailImages"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+          >
+          <div id="detailPreview" class="image-preview"></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="primary-btn" id="saveBtn">
+            상품 저장
+          </button>
+
+          <button type="button" class="secondary-btn" id="cancelBtn">
+            입력 초기화
+          </button>
+        </div>
+
+        <p id="formMessage" role="status"></p>
+
+      </form>
+    </section>
+
+    <section class="admin-card">
+
+      <h2>등록된 상품</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>이미지</th>
+              <th>상품명</th>
+              <th>가격</th>
+              <th>재고</th>
+              <th>상태</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <!-- ==================================
+        주문 관리
+    ================================== -->
+
+    <section class="admin-card">
+
+    <div class="order-section-header">
+        <div>
+        <h2>주문 관리</h2>
+        <p class="admin-description">
+            주문 내역과 제작·배송 상태를 관리하세요.
+        </p>
+        </div>
+
+        <button
+        type="button"
+        class="secondary-btn"
+        id="refreshOrders"
+        >
+        새로고침
+        </button>
+    </div>
+
+    <!-- 주문 상태 필터 -->
+    <div class="order-filter">
+
+        <button class="order-filter-btn active" data-status="전체">
+        전체
+        </button>
+
+        <button class="order-filter-btn" data-status="접수">
+        접수
+        </button>
+
+        <button class="order-filter-btn" data-status="제작중">
+        제작중
+        </button>
+
+        <button class="order-filter-btn" data-status="배송준비">
+        배송준비
+        </button>
+
+        <button class="order-filter-btn" data-status="배송중">
+        배송중
+        </button>
+
+        <button class="order-filter-btn" data-status="배송완료">
+        배송완료
+        </button>
+
+        <button class="order-filter-btn" data-status="취소">
+        취소
+        </button>
+
+    </div>
+
+    <!-- 주문 목록 -->
+    <div class="table-wrap">
+
+        <table class="order-table">
+        <thead>
+            <tr>
+            <th>주문번호</th>
+            <th>주문일</th>
+            <th>주문자</th>
+            <th>상품</th>
+            <th>금액</th>
+            <th>상태</th>
+            <th>관리</th>
+            </tr>
+        </thead>
+
+        <tbody id="orderRows"></tbody>
+        </table>
+
+    </div>
+
+    </section>
+
+    <!-- 주문 상세 모달 -->
+
+    <div id="orderModal" class="order-modal" hidden>
+
+    <div class="order-modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="orderModalTitle">
+
+        <div class="order-modal-header">
+        <h2 id="orderModalTitle">주문 상세정보</h2>
+
+        <button
+            type="button"
+            id="closeOrderModal"
+            class="modal-close"
+            aria-label="닫기"
+        >
+            ✕
+        </button>
+        </div>
+
+        <div id="orderModalBody"></div>
+
+    </div>
+
+    </div>
+  </main>
+
+  <script>
+    let products = [];
+    let editingId = null;
+    let mainImageUrl = "";
+    let detailImageUrls = [];
+
+    const $ = id => document.getElementById(id);
+
+    const money = value =>
+      Number(value).toLocaleString("ko-KR") + "원";
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, options);
+
+      if (response.status === 401) {
+        location.href = "/admin/login";
+        throw new Error("로그인이 필요합니다.");
+      }
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "요청에 실패했습니다.");
+      }
+
+      return result;
+    }
+
+    async function uploadFiles(files) {
+      if (!files.length) return [];
+
+      const formData = new FormData();
+
+      Array.from(files).forEach(file => {
+        formData.append("images", file);
+      });
+
+      const result = await api("/api/admin/upload", {
+        method: "POST",
+        body: formData
+      });
+
+      return result.urls;
+    }
+
+    function renderPreviews() {
+      $("mainPreview").replaceChildren();
+      $("detailPreview").replaceChildren();
+
+      function addPreview(container, url, index, isMain) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "preview-item";
+
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "등록된 이미지";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "삭제";
+        button.setAttribute("aria-label", "이미지 삭제");
+
+        button.addEventListener("click", () => {
+          if (isMain) {
+            mainImageUrl = "";
+          } else {
+            detailImageUrls.splice(index, 1);
+          }
+
+          renderPreviews();
+        });
+
+        wrapper.append(image, button);
+        container.appendChild(wrapper);
+      }
+
+      if (mainImageUrl) {
+        addPreview($("mainPreview"), mainImageUrl, 0, true);
+      }
+
+      detailImageUrls.forEach((url, index) => {
+        addPreview($("detailPreview"), url, index, false);
+      });
+    }
+
+    async function loadProducts() {
+      products = await api("/api/admin/products");
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const tbody = $("productRows");
+      tbody.replaceChildren();
+
+      if (!products.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 6;
+        cell.textContent = "아직 등록된 상품이 없습니다.";
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+      }
+
+      products.forEach(product => {
+        const row = document.createElement("tr");
+
+        const imageCell = document.createElement("td");
+
+        if (product.image) {
+          const image = document.createElement("img");
+          image.src = product.image;
+          image.className = "table-image";
+          image.alt = "";
+          imageCell.appendChild(image);
+        } else {
+          imageCell.textContent = "✿";
+        }
+
+        const values = [
+          product.name,
+          money(product.price),
+          product.stock,
+          product.status
+        ];
+
+        row.appendChild(imageCell);
+
+        values.forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "수정";
+        editButton.className = "small-btn";
+        editButton.addEventListener("click", () => editProduct(product.id));
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "삭제";
+        deleteButton.className = "small-btn danger";
+        deleteButton.addEventListener("click", () => deleteProduct(product.id));
+
+        actionCell.append(editButton, deleteButton);
+        row.appendChild(actionCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    function resetForm() {
+      $("productForm").reset();
+
+      editingId = null;
+      mainImageUrl = "";
+      detailImageUrls = [];
+
+      $("formTitle").textContent = "새 상품 등록";
+      $("saveBtn").textContent = "상품 저장";
+      $("formMessage").textContent = "";
+
+      renderPreviews();
+    }
+
+    function editProduct(id) {
+      const product = products.find(p => p.id === id);
+      if (!product) return;
+
+      editingId = id;
+
+      $("name").value = product.name;
+      $("category").value = product.category;
+      $("price").value = product.price;
+      $("stock").value = product.stock;
+      $("status").value = product.status;
+      $("description").value = product.description || "";
+
+      mainImageUrl = product.image || "";
+      detailImageUrls = [...(product.detailImages || [])];
+
+      $("mainImage").value = "";
+      $("detailImages").value = "";
+
+      $("formTitle").textContent = "상품 수정";
+      $("saveBtn").textContent = "수정 저장";
+
+      renderPreviews();
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm("이 상품을 삭제할까요?")) return;
+
+      try {
+        await api(`/api/admin/products/${id}`, {
+          method: "DELETE"
+        });
+
+        if (editingId === id) resetForm();
+
+        await loadProducts();
+
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    $("mainImage").addEventListener("change", async event => {
+      try {
+        const urls = await uploadFiles(event.target.files);
+
+        if (urls.length) {
+          mainImageUrl = urls[0];
+          renderPreviews();
+        }
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    $("detailImages").addEventListener("change", async event => {
+      try {
+        const urls = await uploadFiles(event.target.files);
+
+        if (detailImageUrls.length + urls.length > 30) {
+          throw new Error("상세 이미지는 최대 30장까지 등록할 수 있습니다.");
+        }
+
+        detailImageUrls.push(...urls);
+        renderPreviews();
+
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    $("productForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const button = $("saveBtn");
+      button.disabled = true;
+
+      const data = {
+        name: $("name").value.trim(),
+        category: $("category").value,
+        price: Number($("price").value),
+        stock: Number($("stock").value),
+        status: $("status").value,
+        description: $("description").value.trim(),
+        image: mainImageUrl,
+        detailImages: detailImageUrls
+      };
+
+      try {
+        const url = editingId
+          ? `/api/admin/products/${editingId}`
+          : "/api/admin/products";
+
+        await api(url, {
+          method: editingId ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(data)
+        });
+
+        resetForm();
+        await loadProducts();
+
+        $("formMessage").textContent = "상품이 저장되었습니다.";
+
+      } catch (error) {
+        $("formMessage").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("cancelBtn").addEventListener("click", resetForm);
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await api("/admin/logout", { method: "POST" });
+      location.href = "/admin/login";
+    });
+
+    loadProducts().catch(error => {
+      $("formMessage").textContent = error.message;
+    });
+
+    // ==========================================
+    // 주문 관리
+    // ==========================================
+
+    let allOrders = [];
+    let selectedOrderStatus = "전체";
+
+    const ORDER_STATUSES = [
+    "접수",
+    "제작중",
+    "배송준비",
+    "배송중",
+    "배송완료",
+    "취소"
+    ];
+
+    async function loadOrders() {
+    try {
+        allOrders = await api("/api/admin/orders");
+        renderOrders();
+    } catch (error) {
+        console.error(error);
+        alert("주문 목록을 불러오지 못했습니다.");
+    }
+    }
+
+    function renderOrders() {
+    const tbody = document.getElementById("orderRows");
+    tbody.replaceChildren();
+
+    const filtered = allOrders.filter(order =>
+        selectedOrderStatus === "전체" ||
+        order.status === selectedOrderStatus
+    );
+
+    if (!filtered.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 7;
+        cell.textContent = "해당 상태의 주문이 없습니다.";
+
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+    }
+
+    filtered.forEach(order => {
+        const row = document.createElement("tr");
+
+        const itemNames = order.items.map(item =>
+        `${item.product_name} × ${item.quantity}`
+        ).join(", ");
+
+        const values = [
+        `#${order.id}`,
+        order.created_at,
+        order.customer_name,
+        itemNames,
+        money(order.total_amount),
+        order.status
+        ];
+
+        values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+
+        const detailButton = document.createElement("button");
+        detailButton.type = "button";
+        detailButton.className = "small-btn";
+        detailButton.textContent = "상세보기";
+
+        detailButton.addEventListener("click", () => {
+        openOrderModal(order.id);
+        });
+
+        actionCell.appendChild(detailButton);
+        row.appendChild(actionCell);
+
+        tbody.appendChild(row);
+    });
+    }
+
+    // 주문 상태 필터
+
+    document.querySelectorAll(".order-filter-btn").forEach(button => {
+    button.addEventListener("click", () => {
+        selectedOrderStatus = button.dataset.status;
+
+        document.querySelectorAll(".order-filter-btn").forEach(btn => {
+        btn.classList.toggle(
+            "active",
+            btn.dataset.status === selectedOrderStatus
+        );
+        });
+
+        renderOrders();
+    });
+    });
+
+    // 주문 상세 모달
+
+    function openOrderModal(orderId) {
+    const order = allOrders.find(item => item.id === orderId);
+    if (!order) return;
+
+    const modal = document.getElementById("orderModal");
+    const body = document.getElementById("orderModalBody");
+
+    const statusOptions = ORDER_STATUSES.map(status => `
+        <option value="${status}"
+        ${status === order.status ? "selected" : ""}>
+        ${status}
+        </option>
+    `).join("");
+
+    body.innerHTML = `
+        <div class="order-detail-grid">
+
+        <div class="order-detail-group">
+            <h3>주문 정보</h3>
+            <p><strong>주문번호:</strong> #${order.id}</p>
+            <p><strong>주문일:</strong> ${escapeHTML(order.created_at)}</p>
+            <p><strong>주문자:</strong> ${escapeHTML(order.customer_name)}</p>
+            <p><strong>연락처:</strong> ${escapeHTML(order.customer_phone)}</p>
+        </div>
+
+        <div class="order-detail-group">
+            <h3>배송 정보</h3>
+            <p><strong>주소:</strong>
+            ${escapeHTML(order.address)}
+            ${escapeHTML(order.address_detail)}
+            </p>
+            <p><strong>배송 요청:</strong>
+            ${escapeHTML(order.delivery_message || "없음")}
+            </p>
+        </div>
+
+        </div>
+
+        <div class="order-detail-group">
+        <h3>주문 상품</h3>
+
+        ${order.items.map(item => `
+            <div class="order-product-row">
+            <span>
+                ${escapeHTML(item.product_name)}
+                × ${item.quantity}
+            </span>
+            <strong>${money(item.price * item.quantity)}</strong>
+            </div>
+        `).join("")}
+
+        <div class="order-product-total">
+            총 주문 금액: ${money(order.total_amount)}
+        </div>
+        </div>
+
+        <div class="order-detail-group">
+        <h3>주문 상태</h3>
+
+        <select
+            id="modalOrderStatus"
+            class="order-status"
+            ${order.status === "취소" ? "disabled" : ""}
+        >
+            ${statusOptions}
+        </select>
+
+        <button
+            type="button"
+            class="primary-btn"
+            id="saveOrderStatus"
+            ${order.status === "취소" ? "disabled" : ""}
+        >
+            상태 저장
+        </button>
+        </div>
+
+        <div class="order-detail-group">
+        <h3>배송 정보 등록</h3>
+
+        <label for="shippingCompany">택배사</label>
+        <input
+            id="shippingCompany"
+            value="${escapeHTML(order.shipping_company || "")}"
+            placeholder="예: CJ대한통운"
+            maxlength="50"
+            ${order.status === "취소" ? "disabled" : ""}
+        >
+
+        <label for="trackingNumber">송장번호</label>
+        <input
+            id="trackingNumber"
+            value="${escapeHTML(order.tracking_number || "")}"
+            placeholder="송장번호 입력"
+            maxlength="100"
+            ${order.status === "취소" ? "disabled" : ""}
+        >
+
+        <button
+            type="button"
+            class="secondary-btn"
+            id="saveShipping"
+            ${order.status === "취소" ? "disabled" : ""}
+        >
+            배송 정보 저장
+        </button>
+        </div>
+    `;
+
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+
+    document.getElementById("saveOrderStatus")
+        .addEventListener("click", () => saveOrderStatus(order.id));
+
+    document.getElementById("saveShipping")
+        .addEventListener("click", () => saveShipping(order.id));
+    }
+
+    // 주문 상태 저장
+
+    async function saveOrderStatus(orderId) {
+    const status = document.getElementById("modalOrderStatus").value;
+
+    if (
+        status === "취소" &&
+        !confirm("주문을 취소하고 재고를 복구할까요?")
+    ) {
+        return;
+    }
+
+    try {
+        await api(`/api/admin/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ status })
+        });
+
+        alert("주문 상태가 변경되었습니다.");
+
+        closeOrderModal();
+        await loadOrders();
+        await loadProducts();
+
+    } catch (error) {
+        alert(error.message);
+    }
+    }
+
+    // 배송 정보 저장
+
+    async function saveShipping(orderId) {
+    const shipping_company =
+        document.getElementById("shippingCompany").value.trim();
+
+    const tracking_number =
+        document.getElementById("trackingNumber").value.trim();
+
+    try {
+        await api(`/api/admin/orders/${orderId}/shipping`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            shipping_company,
+            tracking_number
+        })
+        });
+
+        alert("배송 정보가 저장되었습니다.");
+
+        closeOrderModal();
+        await loadOrders();
+
+    } catch (error) {
+        alert(error.message);
+    }
+    }
+
+    // 모달 닫기
+
+    function closeOrderModal() {
+    document.getElementById("orderModal").hidden = true;
+    document.body.style.overflow = "";
+    }
+
+    document.getElementById("closeOrderModal")
+    .addEventListener("click", closeOrderModal);
+
+    document.getElementById("orderModal")
+    .addEventListener("click", event => {
+        if (event.target.id === "orderModal") {
+        closeOrderModal();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        closeOrderModal();
+    }
+    });
+
+    // 주문 목록 새로고침
+
+    document.getElementById("refreshOrders")
+    .addEventListener("click", loadOrders);
+
+    // 최초 주문 목록 로드
+    loadOrders();
+  </script>
+
+</body>
+</html>
