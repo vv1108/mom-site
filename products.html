@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>전체 상품 | 꽃밥순자</title>
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <script src="js/products.js" defer></script>
+  <script src="js/main.js" defer></script>
+</head>
+
+<body>
+
+  <!-- 상단 안내 -->
+  <div class="announcement">
+    Handmade with Love ♡ 작은 일상에 피어나는 행복
+  </div>
+
+  <!-- 헤더 -->
+  <header class="site-header">
+    <div class="header-inner">
+
+      <a href="index.html" class="logo">
+        꽃밥순자 <span>✿</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="메인 메뉴">
+        <a href="index.html">HOME</a>
+        <a href="products.html">SHOP</a>
+        <a href="products.html?category=뜨개">KNITTING</a>
+        <a href="products.html?category=도자기">CERAMIC</a>
+        <a href="products.html?category=그림">ART</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="cart.html" aria-label="장바구니">
+          장바구니 <span class="cart-count">0</span>
+        </a>
+
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-label="메뉴 열기"
+          aria-expanded="false"
+        >
+          ☰
+        </button>
+      </div>
+
+    </div>
+
+    <!-- 모바일 메뉴 -->
+    <nav class="mobile-nav" aria-label="모바일 메뉴" hidden>
+      <a href="index.html">HOME</a>
+      <a href="products.html">전체 상품</a>
+      <a href="products.html?category=뜨개">뜨개 소품</a>
+      <a href="products.html?category=도자기">도자기</a>
+      <a href="products.html?category=그림">그림</a>
+    </nav>
+  </header>
+
+  <!-- 상품 목록 -->
+  <main class="page-container">
+
+    <div class="page-heading">
+      <p class="eyebrow">HANDMADE COLLECTION</p>
+      <h1>Our Little Shop</h1>
+      <p>정성을 담아 만든 꽃밥순자의 작품들</p>
+    </div>
+
+    <!-- 검색 및 카테고리 -->
+    <div class="shop-toolbar">
+
+      <div class="filter-buttons">
+        <button type="button" class="filter-btn active" data-category="전체">
+          전체
+        </button>
+
+        <button type="button" class="filter-btn" data-category="뜨개">
+          뜨개 소품
+        </button>
+
+        <button type="button" class="filter-btn" data-category="도자기">
+          도자기
+        </button>
+
+        <button type="button" class="filter-btn" data-category="그림">
+          그림
+        </button>
+      </div>
+
+      <div class="shop-controls">
+
+        <input
+          type="search"
+          id="product-search"
+          placeholder="어떤 작품을 찾으세요?"
+          aria-label="상품 검색"
+        >
+
+        <select id="sort-products" aria-label="상품 정렬">
+          <option value="default">추천순</option>
+          <option value="low">낮은 가격순</option>
+          <option value="high">높은 가격순</option>
+          <option value="name">이름순</option>
+        </select>
+
+      </div>
+
+    </div>
+
+    <!-- 검색 결과 개수 -->
+    <p id="result-count" class="result-count" aria-live="polite"></p>
+
+    <!-- JavaScript 상품 카드 -->
+    <div id="all-products" class="product-grid"></div>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="footer simple-footer">
+    <h2>꽃밥순자 ✿</h2>
+    <p>손끝에서 피어나는 작은 행복</p>
+    <p>© 꽃밥순자. All rights reserved.</p>
+  </footer>
+
+</body>
+</html>

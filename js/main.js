@@ -1,0 +1,602 @@
+const CART_KEY = "kkotbap_cart";
+const WISH_KEY = "kkotbap_wishlist";
+
+const money = value => Number(value).toLocaleString("ko-KR") + "원";
+
+function readStorage(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function getCart() {
+  const stored = readStorage(CART_KEY, []);
+
+  if (!Array.isArray(stored)) return [];
+
+  return stored.filter(item =>
+    PRODUCTS.some(p => p.id === item.id) &&
+    Number.isInteger(item.quantity) &&
+    item.quantity > 0
+  );
+}
+
+function saveCart(cart) {
+  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  updateCartCount();
+}
+
+function getWishlist() {
+  const stored = readStorage(WISH_KEY, []);
+  return Array.isArray(stored) ? stored : [];
+}
+
+function updateCartCount() {
+  const count = getCart().reduce((sum, item) => sum + item.quantity, 0);
+
+  document.querySelectorAll(".cart-count").forEach(element => {
+    element.textContent = count;
+  });
+}
+
+function showToast(message) {
+  document.querySelector(".toast")?.remove();
+
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  toast.setAttribute("role", "status");
+
+  document.body.appendChild(toast);
+
+  setTimeout(() => toast.remove(), 2300);
+}
+
+function addToCart(id, quantity = 1) {
+  const product = PRODUCTS.find(p => p.id === id);
+  if (!product) return;
+
+  const cart = getCart();
+  const existing = cart.find(item => item.id === id);
+
+  if (existing) {
+    existing.quantity += quantity;
+  } else {
+    cart.push({ id, quantity });
+  }
+
+  saveCart(cart);
+  showToast("장바구니에 담았어요 ♡");
+}
+
+function toggleWishlist(id) {
+  let wishlist = getWishlist();
+
+  if (wishlist.includes(id)) {
+    wishlist = wishlist.filter(item => item !== id);
+    showToast("찜 목록에서 삭제했어요.");
+  } else {
+    wishlist.push(id);
+    showToast("관심 상품에 담았어요 ♡");
+  }
+
+  localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
+
+  document.querySelectorAll(`[data-wish="${id}"]`).forEach(button => {
+    const liked = wishlist.includes(id);
+    button.textContent = liked ? "♥" : "♡";
+    button.setAttribute("aria-pressed", String(liked));
+  });
+}
+
+function productVisual(product, className = "product-image") {
+  const tone = "tone-" + ((product.id - 1) % 4 + 1);
+
+  if (product.image) {
+    return `
+      <div class="${className} ${tone}">
+        <img
+          src="${product.image}"
+          alt="${product.name}"
+          style="width:100%;height:100%;object-fit:cover"
+          loading="lazy"
+        >
+      </div>
+    `;
+  }
+
+  return `
+    <div class="${className} ${tone}">
+      <span class="product-emoji" aria-hidden="true">${product.emoji}</span>
+    </div>
+  `;
+}
+
+function productCard(product) {
+  const liked = getWishlist().includes(product.id);
+
+  return `
+    <article class="product-card">
+      <div class="product-image tone-${(product.id - 1) % 4 + 1}">
+        <a href="detail.html?id=${product.id}" aria-label="${product.name} 상세보기"
+           style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+          ${
+            product.image
+              ? `<img src="${product.image}" alt="${product.name}"
+                   loading="lazy" style="width:100%;height:100%;object-fit:cover">`
+              : `<span class="product-emoji">${product.emoji}</span>`
+          }
+        </a>
+
+        <span class="product-badge">${product.badge}</span>
+
+        <button
+          type="button"
+          class="wish-btn"
+          data-wish="${product.id}"
+          aria-label="${product.name} 찜하기"
+          aria-pressed="${liked}"
+        >${liked ? "♥" : "♡"}</button>
+      </div>
+
+      <div class="product-info">
+        <span class="product-category">HANDMADE · ${product.category}</span>
+        <a href="detail.html?id=${product.id}" class="product-name">
+          ${product.name}
+        </a>
+        <div class="product-price">${money(product.price)}</div>
+        <button type="button" class="add-cart-btn" data-add="${product.id}">
+          장바구니 담기 +
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+/* 메인 페이지 */
+
+function renderFeatured() {
+  const container = document.getElementById("featured-products");
+  if (!container) return;
+
+  container.innerHTML = PRODUCTS.slice(0, 4).map(productCard).join("");
+}
+
+/* 상품 목록 */
+
+function initShop() {
+  const container = document.getElementById("all-products");
+  if (!container) return;
+
+  const searchInput = document.getElementById("product-search");
+  const sortSelect = document.getElementById("sort-products");
+  const countElement = document.getElementById("result-count");
+
+  const params = new URLSearchParams(location.search);
+  const requestedCategory = params.get("category");
+  const categories = ["전체", "뜨개", "도자기", "그림"];
+
+  let category = categories.includes(requestedCategory)
+    ? requestedCategory
+    : "전체";
+
+  function render() {
+    const keyword = searchInput.value.trim().toLowerCase();
+
+    let list = PRODUCTS.filter(product => {
+      const matchesCategory =
+        category === "전체" || product.category === category;
+
+      const matchesSearch =
+        product.name.toLowerCase().includes(keyword) ||
+        product.description.toLowerCase().includes(keyword);
+
+      return matchesCategory && matchesSearch;
+    });
+
+    switch (sortSelect.value) {
+      case "low":
+        list.sort((a, b) => a.price - b.price);
+        break;
+      case "high":
+        list.sort((a, b) => b.price - a.price);
+        break;
+      case "name":
+        list.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+        break;
+    }
+
+    container.innerHTML = list.length
+      ? list.map(productCard).join("")
+      : `<div class="empty-state" style="grid-column:1/-1">
+           <h2>검색 결과가 없어요.</h2>
+           <p>다른 검색어나 카테고리를 선택해 주세요.</p>
+         </div>`;
+
+    countElement.textContent = `총 ${list.length}개의 작품`;
+
+    document.querySelectorAll(".filter-btn").forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.category === category
+      );
+    });
+  }
+
+  document.querySelectorAll(".filter-btn").forEach(button => {
+    button.addEventListener("click", () => {
+      category = button.dataset.category;
+
+      const url = new URL(location.href);
+
+      if (category === "전체") {
+        url.searchParams.delete("category");
+      } else {
+        url.searchParams.set("category", category);
+      }
+
+      history.replaceState(null, "", url);
+      render();
+    });
+  });
+
+  searchInput.addEventListener("input", render);
+  sortSelect.addEventListener("change", render);
+
+  render();
+}
+
+/* 상세 페이지 */
+
+function initDetail() {
+  const container = document.getElementById("product-detail");
+  if (!container) return;
+
+  const params = new URLSearchParams(location.search);
+  const id = Number(params.get("id"));
+  const product = PRODUCTS.find(p => p.id === id);
+
+  if (!product) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h2>상품을 찾을 수 없어요.</h2>
+        <a class="btn btn-primary" href="products.html">상품 둘러보기</a>
+      </div>
+    `;
+    return;
+  }
+
+  let quantity = 1;
+
+  container.innerHTML = `
+    <div class="detail-layout">
+      ${productVisual(product, "detail-image")}
+
+      <div class="detail-info">
+        <p class="eyebrow">HANDMADE · ${product.category}</p>
+        <h1>${product.name}</h1>
+        <div class="detail-price">${money(product.price)}</div>
+
+        <div class="detail-description">
+          ${product.description}<br>
+          꽃밥순자의 정성을 담아 준비한 작은 작품입니다.
+        </div>
+
+        <div class="quantity-control">
+          <button type="button" id="qty-minus" aria-label="수량 줄이기">−</button>
+          <span id="detail-quantity">1</span>
+          <button type="button" id="qty-plus" aria-label="수량 늘리기">+</button>
+        </div>
+
+        <p>총 상품 금액:
+          <strong id="detail-total">${money(product.price)}</strong>
+        </p>
+
+        <div class="detail-actions">
+          <button type="button" id="detail-add" class="btn btn-primary">
+            장바구니 담기
+          </button>
+          <button type="button" id="detail-buy" class="btn btn-outline">
+            바로 구매하기
+          </button>
+        </div>
+
+        <div class="detail-note">
+          ♡ 핸드메이드 특성상 작품마다 미세한 차이가 있을 수 있습니다.<br>
+          ♡ 배송 및 교환 정책은 실제 운영 전에 확정해 주세요.
+        </div>
+      </div>
+    </div>
+  `;
+
+  function updateQuantity() {
+    document.getElementById("detail-quantity").textContent = quantity;
+    document.getElementById("detail-total").textContent =
+      money(product.price * quantity);
+  }
+
+  document.getElementById("qty-minus").addEventListener("click", () => {
+    quantity = Math.max(1, quantity - 1);
+    updateQuantity();
+  });
+
+  document.getElementById("qty-plus").addEventListener("click", () => {
+    quantity = Math.min(99, quantity + 1);
+    updateQuantity();
+  });
+
+  document.getElementById("detail-add").addEventListener("click", () => {
+    addToCart(product.id, quantity);
+  });
+
+  document.getElementById("detail-buy").addEventListener("click", () => {
+    addToCart(product.id, quantity);
+    location.href = "cart.html";
+  });
+}
+
+/* 장바구니 */
+
+function getCartDetails() {
+  return getCart().map(item => ({
+    ...item,
+    product: PRODUCTS.find(p => p.id === item.id)
+  })).filter(item => item.product);
+}
+
+function getCartTotal() {
+  return getCartDetails().reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+}
+
+function changeCartQuantity(id, change) {
+  const cart = getCart();
+  const item = cart.find(i => i.id === id);
+
+  if (!item) return;
+
+  item.quantity = Math.min(99, item.quantity + change);
+
+  saveCart(cart.filter(i => i.quantity > 0));
+  renderCart();
+}
+
+function removeFromCart(id) {
+  saveCart(getCart().filter(item => item.id !== id));
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById("cart-content");
+  if (!container) return;
+
+  const items = getCartDetails();
+
+  if (!items.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🛍️</div>
+        <h2>장바구니가 비어 있어요.</h2>
+        <p>마음에 드는 작품을 담아보세요 ♡</p>
+        <a href="products.html" class="btn btn-primary">쇼핑 계속하기</a>
+      </div>
+    `;
+    return;
+  }
+
+  const subtotal = getCartTotal();
+
+  // 예시 배송 정책: 5만원 이상 무료, 미만 3천원
+  const shipping = subtotal >= 50000 ? 0 : 3000;
+
+  container.innerHTML = `
+    <div class="cart-layout">
+      <div>
+        ${items.map(({ product, quantity }) => `
+          <div class="cart-item">
+            <div class="cart-item-image">${product.emoji}</div>
+
+            <div class="cart-item-info">
+              <h3>${product.name}</h3>
+              <p>${money(product.price)}</p>
+
+              <div class="cart-item-actions">
+                <button type="button" data-minus="${product.id}">−</button>
+                <span>${quantity}</span>
+                <button type="button" data-plus="${product.id}">+</button>
+                <button type="button" data-remove="${product.id}">삭제</button>
+              </div>
+            </div>
+
+            <strong>${money(product.price * quantity)}</strong>
+          </div>
+        `).join("")}
+      </div>
+
+      <div class="summary-box">
+        <h2>주문 요약</h2>
+
+        <div class="summary-row">
+          <span>상품 금액</span>
+          <span>${money(subtotal)}</span>
+        </div>
+
+        <div class="summary-row">
+          <span>배송비</span>
+          <span>${shipping === 0 ? "무료" : money(shipping)}</span>
+        </div>
+
+        <div class="summary-row summary-total">
+          <span>총 결제 금액</span>
+          <span>${money(subtotal + shipping)}</span>
+        </div>
+
+        <p style="font-size:12px;color:var(--muted)">
+          50,000원 이상 무료배송 (예시 정책)
+        </p>
+
+        <a href="checkout.html" class="btn btn-primary">주문하기</a>
+      </div>
+    </div>
+  `;
+}
+
+/* 주문 페이지 */
+
+function initCheckout() {
+  const container = document.getElementById("checkout-content");
+  if (!container) return;
+
+  const items = getCartDetails();
+
+  if (!items.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h2>주문할 상품이 없어요.</h2>
+        <a href="products.html" class="btn btn-primary">상품 둘러보기</a>
+      </div>
+    `;
+    return;
+  }
+
+  const subtotal = getCartTotal();
+  const shipping = subtotal >= 50000 ? 0 : 3000;
+
+  container.innerHTML = `
+    <div class="checkout-layout">
+      <form class="checkout-form" id="checkout-form">
+        <h2>배송 정보</h2>
+
+        <div class="form-group">
+          <label for="buyer-name">받는 분</label>
+          <input id="buyer-name" name="name" required maxlength="50"
+                 autocomplete="name" placeholder="이름을 입력하세요">
+        </div>
+
+        <div class="form-group">
+          <label for="buyer-phone">연락처</label>
+          <input id="buyer-phone" name="phone" type="tel" required
+                 autocomplete="tel" placeholder="010-0000-0000">
+        </div>
+
+        <div class="form-group">
+          <label for="buyer-address">배송 주소</label>
+          <input id="buyer-address" name="address" required
+                 autocomplete="street-address" placeholder="주소를 입력하세요">
+        </div>
+
+        <div class="form-group">
+          <label for="buyer-detail">상세 주소</label>
+          <input id="buyer-detail" name="detail" required
+                 placeholder="동, 호수 등 상세 주소">
+        </div>
+
+        <div class="form-group">
+          <label for="buyer-message">배송 요청사항</label>
+          <textarea id="buyer-message" name="message"
+                    placeholder="요청사항을 입력하세요"></textarea>
+        </div>
+
+        <div class="checkout-notice">
+          이 페이지는 쇼핑몰 개발용 시연 화면입니다.
+          입력한 개인정보는 서버로 전송하거나 저장하지 않습니다.
+          실제 주문 및 결제는 진행되지 않습니다.
+        </div>
+
+        <button type="submit" class="btn btn-primary"
+                style="width:100%;margin-top:20px">
+          주문 화면 테스트
+        </button>
+      </form>
+
+      <div class="summary-box">
+        <h2>주문 상품</h2>
+
+        ${items.map(({ product, quantity }) => `
+          <div class="summary-row">
+            <span>${product.name} × ${quantity}</span>
+            <span>${money(product.price * quantity)}</span>
+          </div>
+        `).join("")}
+
+        <div class="summary-row">
+          <span>배송비</span>
+          <span>${money(shipping)}</span>
+        </div>
+
+        <div class="summary-row summary-total">
+          <span>총 금액</span>
+          <span>${money(subtotal + shipping)}</span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("checkout-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (!event.currentTarget.reportValidity()) return;
+
+    showToast("주문 화면 테스트가 완료되었어요. 실제 주문은 접수되지 않았습니다.");
+  });
+}
+
+/* 공통 이벤트 */
+
+function initGlobalEvents() {
+  document.addEventListener("click", event => {
+    const addButton = event.target.closest("[data-add]");
+    const wishButton = event.target.closest("[data-wish]");
+    const plusButton = event.target.closest("[data-plus]");
+    const minusButton = event.target.closest("[data-minus]");
+    const removeButton = event.target.closest("[data-remove]");
+
+    if (addButton) {
+      addToCart(Number(addButton.dataset.add));
+    }
+
+    if (wishButton) {
+      toggleWishlist(Number(wishButton.dataset.wish));
+    }
+
+    if (plusButton) {
+      changeCartQuantity(Number(plusButton.dataset.plus), 1);
+    }
+
+    if (minusButton) {
+      changeCartQuantity(Number(minusButton.dataset.minus), -1);
+    }
+
+    if (removeButton) {
+      removeFromCart(Number(removeButton.dataset.remove));
+    }
+  });
+
+  const menuButton = document.querySelector(".menu-toggle");
+  const mobileNav = document.querySelector(".mobile-nav");
+
+  if (menuButton && mobileNav) {
+    menuButton.addEventListener("click", () => {
+      const isOpen = !mobileNav.hidden;
+      mobileNav.hidden = isOpen;
+      menuButton.setAttribute("aria-expanded", String(!isOpen));
+    });
+  }
+}
+
+/* 실행 */
+
+document.addEventListener("DOMContentLoaded", () => {
+  updateCartCount();
+  initGlobalEvents();
+  renderFeatured();
+  initShop();
+  initDetail();
+  renderCart();
+  initCheckout();
+});

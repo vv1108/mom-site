@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>꽃밥순자 | 손끝에서 피어나는 작은 행복</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/products.js" defer></script>
+    <script src="js/main.js" defer></script>
+  </head>
+  <body>
+    <div class="announcement">
+      Handmade with Love ♡ 작은 일상에 피어나는 행복
+    </div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="index.html" class="logo">꽃밥순자 <span>✿</span></a>
+
+        <nav class="desktop-nav" aria-label="메인 메뉴">
+          <a href="index.html">HOME</a>
+          <a href="products.html">SHOP</a>
+          <a href="products.html?category=뜨개">KNITTING</a>
+          <a href="products.html?category=도자기">CERAMIC</a>
+          <a href="products.html?category=그림">ART</a>
+        </nav>
+
+        <div class="header-actions">
+          <a href="products.html" aria-label="상품 검색">⌕</a>
+          <a href="cart.html" aria-label="장바구니">
+            ♧ <span class="cart-count">0</span>
+          </a>
+          <button
+            class="menu-toggle"
+            type="button"
+            aria-label="메뉴 열기"
+            aria-expanded="false"
+          >
+            ☰
+          </button>
+        </div>
+      </div>
+
+      <nav class="mobile-nav" aria-label="모바일 메뉴" hidden>
+        <a href="index.html">HOME</a>
+        <a href="products.html">SHOP</a>
+        <a href="products.html?category=뜨개">뜨개 소품</a>
+        <a href="products.html?category=도자기">도자기</a>
+        <a href="products.html?category=그림">그림</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-content">
+          <p class="eyebrow">SLOW & LOVELY MOMENTS</p>
+          <h1>손끝에서 피어난<br /><em>작은 행복</em></h1>
+          <p class="hero-description">
+            한 땀 한 땀 정성을 담은 뜨개 소품부터<br />
+            일상을 특별하게 만드는 도자기와 그림까지.<br />
+            꽃밥순자의 따뜻한 이야기를 만나보세요.
+          </p>
+          <a href="products.html" class="btn btn-primary">작품 구경하기 ↗</a>
+        </div>
+
+        <div class="hero-art">
+          <div class="hero-illustration">
+            <span>🌷</span>
+            <span>🏺</span>
+            <span>🧶</span>
+          </div>
+          <div class="hero-sticker">made<br />with ♡</div>
+        </div>
+      </section>
+
+      <section class="section category-section">
+        <div class="section-heading">
+          <p class="eyebrow">FIND YOUR LITTLE JOY</p>
+          <h2>Category</h2>
+          <p>취향에 맞는 작은 행복을 찾아보세요.</p>
+        </div>
+
+        <div class="category-grid">
+          <a class="category-card" href="products.html?category=뜨개">
+            <div class="category-visual knitting">🧶</div>
+            <h3>뜨개 소품</h3>
+            <p>포근한 손끝의 온기</p>
+            <span>VIEW MORE ↗</span>
+          </a>
+
+          <a class="category-card" href="products.html?category=도자기">
+            <div class="category-visual ceramic">🏺</div>
+            <h3>도자기</h3>
+            <p>매일 함께하는 아름다움</p>
+            <span>VIEW MORE ↗</span>
+          </a>
+
+          <a class="category-card" href="products.html?category=그림">
+            <div class="category-visual art">🎨</div>
+            <h3>그림</h3>
+            <p>공간에 스며드는 이야기</p>
+            <span>VIEW MORE ↗</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="section product-section">
+        <div class="section-heading">
+          <p class="eyebrow">LOVELY LITTLE THINGS</p>
+          <h2>Our Favorites</h2>
+          <p>꽃밥순자가 추천하는 사랑스러운 작품들</p>
+        </div>
+
+        <div id="featured-products" class="product-grid"></div>
+
+        <div class="center">
+          <a href="products.html" class="btn btn-outline">모든 상품 보기 ↗</a>
+        </div>
+      </section>
+
+      <section class="brand-story">
+        <div class="story-icon">✿</div>
+        <p class="eyebrow">OUR LITTLE STORY</p>
+        <h2>평범한 하루에<br />작은 꽃 한 송이를</h2>
+        <p>
+          서두르지 않고 천천히,<br />
+          손으로 만드는 것들의 따뜻함을 전합니다.<br />
+          당신의 일상에 오래 머무는 작은 기쁨이 되기를.
+        </p>
+        <a href="products.html" class="btn btn-primary">꽃밥순자 둘러보기</a>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div>
+          <h2>꽃밥순자 ✿</h2>
+          <p>손끝에서 피어나는 작은 행복</p>
+        </div>
+        <div>
+          <strong>SHOP</strong>
+          <a href="products.html">전체 상품</a>
+          <a href="cart.html">장바구니</a>
+        </div>
+        <div>
+          <strong>NOTICE</strong>
+          <p>
+            핸드메이드 작품은 제작 과정에서<br />작은 차이가 있을 수 있습니다.
+          </p>
+        </div>
+      </div>
+      <p class="copyright">© 꽃밥순자. All rights reserved.</p>
+    </footer>
+  </body>
+</html>
