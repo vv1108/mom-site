@@ -1,23 +1,41 @@
 const PRODUCTS = [
   {
-    id: 1,
-    name: "꽃송이 뜨개 키링",
-    category: "뜨개",
-    price: 12000,
-    emoji: "🌸",
-    image: "",
-    badge: "BEST",
-    description: "작은 꽃송이를 한 땀 한 땀 정성스럽게 만든 핸드메이드 키링입니다."
+  id: 1,
+  name: "꽃송이 뜨개 키링",
+  category: "뜨개",
+  price: 12000,
+  emoji: "🌸",
+
+  image: "images/products/keyring-1.jpg",
+
+  images: [
+    "images/products/keyring-1.jpg",
+    "images/products/keyring-2.jpg",
+    "images/products/keyring-3.jpg"
+  ],
+
+  badge: "BEST",
+
+  description: "작은 꽃송이를 한 땀 한 땀 정성스럽게 만든 핸드메이드 키링입니다."
   },
   {
-    id: 2,
-    name: "포근한 도자기 머그",
-    category: "도자기",
-    price: 28000,
-    emoji: "☕",
-    image: "",
-    badge: "NEW",
-    description: "따뜻한 차 한 잔의 시간을 더욱 특별하게 만들어 주는 도자기 머그입니다."
+  id: 2,
+  name: "포근한 도자기 머그",
+  category: "도자기",
+  price: 28000,
+  emoji: "☕",
+
+  image: "images/products/d1.png",
+
+  images: [
+    "images/products/keyring-1.jpg",
+    "images/products/keyring-2.jpg",
+    "images/products/keyring-3.jpg"
+  ],
+
+  badge: "NEW",
+
+  description: "따뜻한 차 한 잔의 시간을 더욱 특별하게 만들어 주는 도자기 머그입니다."
   },
   {
     id: 3,
@@ -40,14 +58,23 @@ const PRODUCTS = [
     description: "작은 소지품을 포근하게 보관할 수 있는 손뜨개 파우치입니다."
   },
   {
-    id: 5,
-    name: "작은 꽃 도자기 화병",
-    category: "도자기",
-    price: 32000,
-    emoji: "🏺",
-    image: "",
-    badge: "NEW",
-    description: "작은 꽃 한 송이만으로도 공간을 따뜻하게 만드는 도자기 화병입니다."
+  id: 5,
+  name: "도자기 인형",
+  category: "도자기",
+  price: 28000,
+  emoji: "☕",
+
+  image: "images/products/d2.png",
+
+  images: [
+    "images/products/d1-1.jpg",
+    "images/products/d1-2.jpg",
+    "images/products/d1-3.png"
+  ],
+
+  badge: "NEW",
+
+  description: "따뜻한 차 한 잔의 시간을 더욱 특별하게 만들어 주는 도자기 머그입니다."
   },
   {
     id: 6,

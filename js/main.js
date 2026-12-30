@@ -263,7 +263,9 @@ function initDetail() {
     container.innerHTML = `
       <div class="empty-state">
         <h2>상품을 찾을 수 없어요.</h2>
-        <a class="btn btn-primary" href="products.html">상품 둘러보기</a>
+        <a href="products.html" class="btn btn-primary">
+          상품 둘러보기
+        </a>
       </div>
     `;
     return;
@@ -271,68 +273,150 @@ function initDetail() {
 
   let quantity = 1;
 
+  // 대표 이미지
+  const mainImage = product.image ||
+    (Array.isArray(product.images) ? product.images[0] : "");
+
+  // 상세 이미지
+  // detailImages가 있으면 우선 사용
+  const detailImages = Array.isArray(product.detailImages)
+    ? product.detailImages.filter(Boolean)
+    : Array.isArray(product.images)
+      ? product.images.filter(Boolean).filter(src => src !== mainImage)
+      : [];
+
+  const mainVisual = mainImage
+    ? `<img
+         src="${mainImage}"
+         alt="${product.name}"
+         class="detail-main-photo"
+       >`
+    : `<span class="gallery-emoji">${product.emoji}</span>`;
+
+  const detailVisuals = detailImages.length
+    ? detailImages.map((src, index) => `
+        <img
+          src="${src}"
+          alt="${product.name} 상세 이미지 ${index + 1}"
+          class="detail-content-image"
+          loading="lazy"
+        >
+      `).join("")
+    : `<p class="detail-empty-message">
+         등록된 상세 이미지가 없습니다.
+       </p>`;
+
   container.innerHTML = `
-    <div class="detail-layout">
-      ${productVisual(product, "detail-image")}
+    <!-- 상단: 대표 이미지 + 상품 정보 -->
+    <section class="detail-layout">
+
+      <div class="detail-main-visual">
+        ${mainVisual}
+      </div>
 
       <div class="detail-info">
-        <p class="eyebrow">HANDMADE · ${product.category}</p>
+        <p class="eyebrow">
+          HANDMADE · ${product.category}
+        </p>
+
         <h1>${product.name}</h1>
-        <div class="detail-price">${money(product.price)}</div>
+
+        <div class="detail-price">
+          ${money(product.price)}
+        </div>
 
         <div class="detail-description">
-          ${product.description}<br>
+          ${product.description}
+          <br>
           꽃밥순자의 정성을 담아 준비한 작은 작품입니다.
         </div>
 
         <div class="quantity-control">
-          <button type="button" id="qty-minus" aria-label="수량 줄이기">−</button>
+          <button type="button" id="qty-minus" aria-label="수량 줄이기">
+            −
+          </button>
+
           <span id="detail-quantity">1</span>
-          <button type="button" id="qty-plus" aria-label="수량 늘리기">+</button>
+
+          <button type="button" id="qty-plus" aria-label="수량 늘리기">
+            +
+          </button>
         </div>
 
-        <p>총 상품 금액:
-          <strong id="detail-total">${money(product.price)}</strong>
+        <p>
+          총 상품 금액:
+          <strong id="detail-total">
+            ${money(product.price)}
+          </strong>
         </p>
 
         <div class="detail-actions">
-          <button type="button" id="detail-add" class="btn btn-primary">
+          <button
+            type="button"
+            id="detail-add"
+            class="btn btn-primary"
+          >
             장바구니 담기
           </button>
-          <button type="button" id="detail-buy" class="btn btn-outline">
+
+          <button
+            type="button"
+            id="detail-buy"
+            class="btn btn-outline"
+          >
             바로 구매하기
           </button>
         </div>
 
         <div class="detail-note">
-          ♡ 핸드메이드 특성상 작품마다 미세한 차이가 있을 수 있습니다.<br>
+          ♡ 핸드메이드 특성상 작품마다 미세한 차이가 있을 수 있습니다.
+          <br>
           ♡ 배송 및 교환 정책은 실제 운영 전에 확정해 주세요.
         </div>
       </div>
-    </div>
+
+    </section>
+
+    <!-- 하단: 상품 상세 이미지 -->
+    <section class="detail-content-section">
+
+      <div class="detail-content-heading">
+        <p class="eyebrow">PRODUCT DETAIL</p>
+        <h2>작품 자세히 보기</h2>
+        <p>꽃밥순자의 작은 정성을 자세히 만나보세요.</p>
+      </div>
+
+      <div class="detail-content-images">
+        ${detailVisuals}
+      </div>
+
+    </section>
   `;
 
+  // 수량 변경
   function updateQuantity() {
-    document.getElementById("detail-quantity").textContent = quantity;
-    document.getElementById("detail-total").textContent =
+    container.querySelector("#detail-quantity").textContent = quantity;
+    container.querySelector("#detail-total").textContent =
       money(product.price * quantity);
   }
 
-  document.getElementById("qty-minus").addEventListener("click", () => {
+  container.querySelector("#qty-minus").addEventListener("click", () => {
     quantity = Math.max(1, quantity - 1);
     updateQuantity();
   });
 
-  document.getElementById("qty-plus").addEventListener("click", () => {
+  container.querySelector("#qty-plus").addEventListener("click", () => {
     quantity = Math.min(99, quantity + 1);
     updateQuantity();
   });
 
-  document.getElementById("detail-add").addEventListener("click", () => {
+  // 장바구니
+  container.querySelector("#detail-add").addEventListener("click", () => {
     addToCart(product.id, quantity);
   });
 
-  document.getElementById("detail-buy").addEventListener("click", () => {
+  // 바로 구매
+  container.querySelector("#detail-buy").addEventListener("click", () => {
     addToCart(product.id, quantity);
     location.href = "cart.html";
   });
