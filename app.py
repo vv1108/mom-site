@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 import secrets
 import hashlib
+from datetime import datetime, timedelta, timezone
 
 from pathlib import Path
 from functools import wraps
@@ -88,6 +89,15 @@ limiter = Limiter(
     storage_uri="memory://"
 )
 
+# ==========================================
+# CSRF 토큰 발급 API
+# ==========================================
+
+@app.route("/api/csrf-token", methods=["GET"])
+def get_csrf_token():
+    return jsonify({
+        "csrf_token": generate_csrf()
+    })
 
 # ==========================================
 # CSRF 오류 처리
@@ -181,6 +191,81 @@ def init_db():
             conn.execute("""
                 ALTER TABLE orders
                 ADD COLUMN lookup_token_hash TEXT DEFAULT NULL
+            """)
+            
+                # 기존 orders 테이블 컬럼 확인
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(orders)")
+        }
+
+        # 결제 방법
+        if "payment_method" not in columns:
+            conn.execute("""
+                ALTER TABLE orders
+                ADD COLUMN payment_method TEXT DEFAULT 'bank_transfer'
+            """)
+
+        # 결제 상태
+        if "payment_status" not in columns:
+            conn.execute("""
+                ALTER TABLE orders
+                ADD COLUMN payment_status TEXT DEFAULT '입금대기'
+            """)
+
+        # 입금자명
+        if "depositor_name" not in columns:
+            conn.execute("""
+                ALTER TABLE orders
+                ADD COLUMN depositor_name TEXT DEFAULT ''
+            """)
+
+        # 입금 확인 시각
+        if "paid_at" not in columns:
+            conn.execute("""
+                ALTER TABLE orders
+                ADD COLUMN paid_at TEXT DEFAULT NULL
+            """)
+
+        # 입금 기한
+        if "payment_due_at" not in columns:
+            conn.execute("""
+                ALTER TABLE orders
+                ADD COLUMN payment_due_at TEXT DEFAULT NULL
+            """)
+        
+        # =====================================
+        # 환불 관리 테이블
+        # =====================================
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS refunds (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL UNIQUE,
+                refund_amount INTEGER NOT NULL,
+                refund_reason TEXT NOT NULL,
+                refund_bank TEXT NOT NULL,
+                refund_account TEXT NOT NULL,
+                refund_holder TEXT NOT NULL,
+                refund_status TEXT NOT NULL DEFAULT '환불대기',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                completed_at TEXT DEFAULT NULL,
+                FOREIGN KEY (order_id)
+                    REFERENCES orders(id)
+                    ON DELETE CASCADE
+            )
+        """)
+        
+        # 환불 재고 복구 여부
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(refunds)")
+        }
+
+        if "stock_restored" not in columns:
+            conn.execute("""
+                ALTER TABLE refunds
+                ADD COLUMN stock_restored INTEGER NOT NULL DEFAULT 0
             """)
 
 
@@ -627,6 +712,13 @@ ORDER_STATUSES = [
     "취소"
 ]
 
+PAYMENT_STATUSES = [
+    "입금대기",
+    "입금완료",
+    "환불대기",
+    "환불완료"
+]
+
 
 @app.route("/api/orders", methods=["POST"])
 def create_order():
@@ -634,6 +726,7 @@ def create_order():
     data = request.get_json(silent=True) or {}
 
     customer_name = str(data.get("customer_name", "")).strip()
+    depositor_name = str(data.get("depositor_name", "")).strip()
     customer_phone = str(data.get("customer_phone", "")).strip()
     address = str(data.get("address", "")).strip()
     address_detail = str(data.get("address_detail", "")).strip()
@@ -641,9 +734,9 @@ def create_order():
 
     items = data.get("items", [])
 
-    if not customer_name or not customer_phone or not address:
+    if not customer_name or not customer_phone or not address or not depositor_name:
         return jsonify({
-            "error": "주문자 이름, 연락처, 주소를 입력하세요."
+            "error": "주문자 이름, 연락처, 주소, 입금자명을 입력하세요."
         }), 400
 
     if not isinstance(items, list) or not items:
@@ -718,6 +811,15 @@ def create_order():
             lookup_token.encode("utf-8")
         ).hexdigest()
 
+        # 입금 기한 설정
+        deadline_hours = int(
+            os.getenv("BANK_PAYMENT_DEADLINE_HOURS", "24")
+        )
+
+        payment_due_at = (
+            datetime.now(timezone.utc) + timedelta(hours=deadline_hours)
+        ).isoformat()
+
         cursor = conn.execute("""
             INSERT INTO orders (
                 customer_name,
@@ -727,9 +829,12 @@ def create_order():
                 delivery_message,
                 total_amount,
                 status,
+                depositor_name,
+                payment_status,
+                payment_due_at,
                 lookup_token_hash
             )
-            VALUES (?, ?, ?, ?, ?, ?, '접수', ?)
+            VALUES (?, ?, ?, ?, ?, ?, '접수', ?, '입금대기', ?, ?)
         """, (
             customer_name,
             customer_phone,
@@ -737,9 +842,10 @@ def create_order():
             address_detail,
             delivery_message,
             total_amount,
+            depositor_name,
+            payment_due_at,
             lookup_token_hash
         ))
-
 
         order_id = cursor.lastrowid
 
@@ -841,6 +947,7 @@ def update_order_status(order_id):
     data = request.get_json(silent=True) or {}
     new_status = data.get("status")
 
+    # 올바른 주문 상태인지 확인
     if new_status not in ORDER_STATUSES:
         return jsonify({
             "error": "올바른 주문 상태를 선택하세요."
@@ -851,6 +958,7 @@ def update_order_status(order_id):
     try:
         conn.execute("BEGIN IMMEDIATE")
 
+        # 기존 주문 조회
         order = conn.execute("""
             SELECT *
             FROM orders
@@ -859,9 +967,16 @@ def update_order_status(order_id):
 
         if not order:
             conn.rollback()
-            return jsonify({"error": "주문을 찾을 수 없습니다."}), 404
+            return jsonify({
+                "error": "주문을 찾을 수 없습니다."
+            }), 404
 
         old_status = order["status"]
+        payment_status = order["payment_status"]
+
+        # =====================================
+        # 1. 이미 취소된 주문 재활성화 금지
+        # =====================================
 
         if old_status == "취소" and new_status != "취소":
             conn.rollback()
@@ -869,11 +984,68 @@ def update_order_status(order_id):
                 "error": "취소된 주문은 다시 활성화할 수 없습니다."
             }), 400
 
-        # 주문 취소 시 재고 복구
+        # =====================================
+        # 2. 입금된 주문은 일반 취소 금지
+        # =====================================
+
+        if (
+            new_status == "취소"
+            and payment_status in [
+                "입금완료",
+                "환불대기",
+                "환불완료"
+            ]
+        ):
+            conn.rollback()
+            return jsonify({
+                "error": "입금된 주문은 환불 관리에서 처리해 주세요."
+            }), 400
+
+        # =====================================
+        # 3. 제작 및 배송 상태 변경 제한
+        # =====================================
+
+        requires_payment = [
+            "제작중",
+            "배송준비",
+            "배송중",
+            "배송완료"
+        ]
+
+        if new_status in requires_payment:
+
+            if payment_status == "입금대기":
+                conn.rollback()
+                return jsonify({
+                    "error": "입금확인 후 제작 및 배송을 진행할 수 있습니다."
+                }), 400
+
+            if payment_status == "환불대기":
+                conn.rollback()
+                return jsonify({
+                    "error": "환불대기 주문은 제작 및 배송할 수 없습니다."
+                }), 400
+
+            if payment_status == "환불완료":
+                conn.rollback()
+                return jsonify({
+                    "error": "환불완료 주문은 제작 및 배송할 수 없습니다."
+                }), 400
+
+            if payment_status != "입금완료":
+                conn.rollback()
+                return jsonify({
+                    "error": "결제 상태를 확인해 주세요."
+                }), 400
+
+        # =====================================
+        # 4. 미입금 주문 취소 시 재고 복구
+        # =====================================
+
         if new_status == "취소" and old_status != "취소":
 
             items = conn.execute("""
-                SELECT *
+                SELECT product_id, quantity
                 FROM order_items
                 WHERE order_id = ?
             """, (order_id,)).fetchall()
@@ -888,6 +1060,10 @@ def update_order_status(order_id):
                     item["product_id"]
                 ))
 
+        # =====================================
+        # 5. 주문 상태 변경
+        # =====================================
+
         conn.execute("""
             UPDATE orders
             SET status = ?
@@ -896,11 +1072,15 @@ def update_order_status(order_id):
 
         conn.commit()
 
-        return jsonify({"success": True})
+        return jsonify({
+            "success": True,
+            "message": "주문 상태가 변경되었습니다."
+        })
 
     except Exception:
         conn.rollback()
         app.logger.exception("주문 상태 변경 오류")
+
         return jsonify({
             "error": "주문 상태 변경에 실패했습니다."
         }), 500
@@ -1031,12 +1211,477 @@ def lookup_order():
         return jsonify({
             "id": order["id"],
             "status": order["status"],
+            "payment_status": order["payment_status"],
+            "paid_at": order["paid_at"],
             "created_at": order["created_at"],
             "total_amount": order["total_amount"],
             "shipping_company": order["shipping_company"],
             "tracking_number": order["tracking_number"],
             "items": [dict(item) for item in items]
         })
+
+@app.route("/api/payment/bank-info", methods=["GET"])
+def get_bank_info():
+    return jsonify({
+        "bank_name": os.getenv("BANK_NAME", ""),
+        "bank_account": os.getenv("BANK_ACCOUNT", ""),
+        "bank_holder": os.getenv("BANK_HOLDER", "")
+    })
+    
+# ==========================================
+# 관리자 입금확인
+# ==========================================
+
+@app.route(
+    "/api/admin/orders/<int:order_id>/confirm-payment",
+    methods=["POST"]
+)
+@admin_required
+def confirm_bank_payment(order_id):
+
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        order = conn.execute("""
+            SELECT id, status, payment_status
+            FROM orders
+            WHERE id = ?
+        """, (order_id,)).fetchone()
+
+        if not order:
+            conn.rollback()
+            return jsonify({
+                "error": "주문을 찾을 수 없습니다."
+            }), 404
+
+        if order["status"] == "취소":
+            conn.rollback()
+            return jsonify({
+                "error": "취소된 주문은 입금확인할 수 없습니다."
+            }), 400
+
+        if order["payment_status"] == "입금완료":
+            conn.rollback()
+            return jsonify({
+                "error": "이미 입금확인된 주문입니다."
+            }), 400
+
+        conn.execute("""
+            UPDATE orders
+            SET payment_status = '입금완료',
+                paid_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (order_id,))
+
+        conn.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "입금확인이 완료되었습니다."
+        })
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("입금확인 오류")
+        return jsonify({
+            "error": "입금확인 처리 중 오류가 발생했습니다."
+        }), 500
+
+    finally:
+        conn.close()
+
+# ==========================================
+# 미입금 주문 자동 취소
+# ==========================================
+
+def cancel_expired_orders():
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    conn = get_db()
+
+    cancelled_count = 0
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        expired_orders = conn.execute("""
+            SELECT id
+            FROM orders
+            WHERE payment_status = '입금대기'
+              AND status != '취소'
+              AND payment_due_at IS NOT NULL
+              AND payment_due_at <= ?
+        """, (now,)).fetchall()
+
+        for order in expired_orders:
+
+            order_id = order["id"]
+
+            items = conn.execute("""
+                SELECT product_id, quantity
+                FROM order_items
+                WHERE order_id = ?
+            """, (order_id,)).fetchall()
+
+            # 예약된 재고 복구
+            for item in items:
+                conn.execute("""
+                    UPDATE products
+                    SET stock = stock + ?
+                    WHERE id = ?
+                """, (
+                    item["quantity"],
+                    item["product_id"]
+                ))
+
+            # 주문 취소 처리
+            conn.execute("""
+                UPDATE orders
+                SET status = '취소'
+                WHERE id = ?
+            """, (order_id,))
+
+            cancelled_count += 1
+
+        conn.commit()
+
+        return cancelled_count
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("미입금 주문 자동 취소 오류")
+        raise
+
+    finally:
+        conn.close()
+        
+# ==========================================
+# 관리자 자동 취소 실행
+# ==========================================
+
+@app.route("/api/admin/orders/cancel-expired", methods=["POST"])
+@admin_required
+def run_cancel_expired_orders():
+
+    count = cancel_expired_orders()
+
+    return jsonify({
+        "success": True,
+        "cancelled_count": count,
+        "message": f"{count}건의 미입금 주문이 취소되었습니다."
+    })
+
+# ==========================================
+# 관리자 환불 요청
+# ==========================================
+
+@app.route("/api/admin/refunds", methods=["POST"])
+@admin_required
+def create_refund():
+
+    data = request.get_json(silent=True) or {}
+
+    try:
+        order_id = int(data.get("order_id", 0))
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "올바른 주문번호를 입력하세요."
+        }), 400
+
+    reason = str(data.get("refund_reason", "")).strip()
+    bank = str(data.get("refund_bank", "")).strip()
+    account = str(data.get("refund_account", "")).strip()
+    holder = str(data.get("refund_holder", "")).strip()
+
+    if not all([reason, bank, account, holder]):
+        return jsonify({
+            "error": "환불 정보를 모두 입력하세요."
+        }), 400
+
+    if (
+        len(reason) > 500 or
+        len(bank) > 50 or
+        len(account) > 100 or
+        len(holder) > 50
+    ):
+        return jsonify({
+            "error": "환불 입력 정보가 너무 깁니다."
+        }), 400
+
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        order = conn.execute("""
+            SELECT *
+            FROM orders
+            WHERE id = ?
+        """, (order_id,)).fetchone()
+
+        if not order:
+            conn.rollback()
+            return jsonify({
+                "error": "주문을 찾을 수 없습니다."
+            }), 404
+
+        if order["payment_status"] != "입금완료":
+            conn.rollback()
+            return jsonify({
+                "error": "입금완료 주문만 환불할 수 있습니다."
+            }), 400
+
+        existing = conn.execute("""
+            SELECT id
+            FROM refunds
+            WHERE order_id = ?
+        """, (order_id,)).fetchone()
+
+        if existing:
+            conn.rollback()
+            return jsonify({
+                "error": "이미 환불 요청이 등록된 주문입니다."
+            }), 400
+
+        conn.execute("""
+            INSERT INTO refunds (
+                order_id,
+                refund_amount,
+                refund_reason,
+                refund_bank,
+                refund_account,
+                refund_holder,
+                refund_status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, '환불대기')
+        """, (
+            order_id,
+            order["total_amount"],
+            reason,
+            bank,
+            account,
+            holder
+        ))
+
+        conn.execute("""
+            UPDATE orders
+            SET payment_status = '환불대기'
+            WHERE id = ?
+        """, (order_id,))
+
+        conn.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "환불 요청이 등록되었습니다."
+        }), 201
+
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        return jsonify({
+            "error": "이미 환불 요청이 등록된 주문입니다."
+        }), 409
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("환불 요청 오류")
+        return jsonify({
+            "error": "환불 요청 처리 중 오류가 발생했습니다."
+        }), 500
+
+    finally:
+        conn.close()
+        
+# ==========================================
+# 관리자 환불완료
+# ==========================================
+
+@app.route(
+    "/api/admin/refunds/<int:refund_id>/complete",
+    methods=["POST"]
+)
+@admin_required
+def complete_refund(refund_id):
+
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        refund = conn.execute("""
+            SELECT *
+            FROM refunds
+            WHERE id = ?
+        """, (refund_id,)).fetchone()
+
+        if not refund:
+            conn.rollback()
+            return jsonify({
+                "error": "환불 내역을 찾을 수 없습니다."
+            }), 404
+
+        if refund["refund_status"] == "환불완료":
+            conn.rollback()
+            return jsonify({
+                "error": "이미 환불완료 처리된 주문입니다."
+            }), 400
+
+        # 환불완료 처리
+        conn.execute("""
+            UPDATE refunds
+            SET refund_status = '환불완료',
+                completed_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (refund_id,))
+
+        conn.execute("""
+            UPDATE orders
+            SET payment_status = '환불완료',
+                status = '취소'
+            WHERE id = ?
+        """, (refund["order_id"],))
+
+        conn.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "환불완료 처리되었습니다."
+        })
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("환불완료 오류")
+        return jsonify({
+            "error": "환불완료 처리 중 오류가 발생했습니다."
+        }), 500
+
+    finally:
+        conn.close()
+
+# ==========================================
+# 관리자 환불 목록
+# ==========================================
+
+@app.route("/api/admin/refunds", methods=["GET"])
+@admin_required
+def admin_get_refunds():
+
+    with get_db() as conn:
+
+        rows = conn.execute("""
+            SELECT
+                r.*,
+                o.customer_name,
+                o.created_at AS order_created_at
+            FROM refunds r
+            JOIN orders o ON r.order_id = o.id
+            ORDER BY r.id DESC
+        """).fetchall()
+
+        refunds = [dict(row) for row in rows]
+
+    return jsonify(refunds)
+
+# ==========================================
+# 환불 상품 재고 복구
+# ==========================================
+
+@app.route(
+    "/api/admin/refunds/<int:refund_id>/restore-stock",
+    methods=["POST"]
+)
+@admin_required
+def restore_refund_stock(refund_id):
+
+    conn = get_db()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        refund = conn.execute("""
+            SELECT *
+            FROM refunds
+            WHERE id = ?
+        """, (refund_id,)).fetchone()
+
+        if not refund:
+            conn.rollback()
+            return jsonify({
+                "error": "환불 내역을 찾을 수 없습니다."
+            }), 404
+
+        if refund["refund_status"] != "환불완료":
+            conn.rollback()
+            return jsonify({
+                "error": "환불완료된 주문만 재고를 복구할 수 있습니다."
+            }), 400
+
+        if refund["stock_restored"] == 1:
+            conn.rollback()
+            return jsonify({
+                "error": "이미 재고가 복구된 주문입니다."
+            }), 400
+
+        order = conn.execute("""
+            SELECT status
+            FROM orders
+            WHERE id = ?
+        """, (refund["order_id"],)).fetchone()
+
+        if not order:
+            conn.rollback()
+            return jsonify({
+                "error": "주문을 찾을 수 없습니다."
+            }), 404
+
+        items = conn.execute("""
+            SELECT product_id, quantity
+            FROM order_items
+            WHERE order_id = ?
+        """, (refund["order_id"],)).fetchall()
+
+        if not items:
+            conn.rollback()
+            return jsonify({
+                "error": "복구할 주문 상품이 없습니다."
+            }), 400
+
+        for item in items:
+
+            conn.execute("""
+                UPDATE products
+                SET stock = stock + ?
+                WHERE id = ?
+            """, (
+                item["quantity"],
+                item["product_id"]
+            ))
+
+        conn.execute("""
+            UPDATE refunds
+            SET stock_restored = 1
+            WHERE id = ?
+        """, (refund_id,))
+
+        conn.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "반품 상품 재고가 복구되었습니다."
+        })
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("환불 재고 복구 오류")
+        return jsonify({
+            "error": "재고 복구 중 오류가 발생했습니다."
+        }), 500
+
+    finally:
+        conn.close()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

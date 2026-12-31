@@ -585,3 +585,67 @@ th {
     padding: 15px;
   }
 }
+
+/* =========================
+   꽃밥순자 환불 관리
+========================= */
+
+#refundForm {
+  padding: 10px 0 20px;
+}
+
+#refundMessage {
+  margin-top: 15px;
+  font-size: 13px;
+  color: var(--rose);
+}
+
+#refreshRefunds {
+  margin-bottom: 20px;
+}
+
+#refundRows td {
+  vertical-align: middle;
+}
+
+#refundRows .small-btn {
+  background: #f3e0dd;
+  color: #925f62;
+  border: 1px solid #e9cbc7;
+}
+
+#refundRows .small-btn:hover {
+  background: #e9cbc7;
+}
+
+@media (max-width: 768px) {
+  #refundRows td {
+    font-size: 12px;
+  }
+}
+
+/* =========================
+   환불 관리 버튼
+========================= */
+
+#refundRows td:last-child {
+  white-space: nowrap;
+}
+
+#refundRows .small-btn {
+  padding: 8px 12px;
+  margin: 3px;
+  border-radius: 7px;
+  font-size: 12px;
+  transition: 0.2s;
+}
+
+#refundRows .small-btn:hover {
+  background: #e9cbc7;
+  color: #795658;
+}
+
+#refundRows .small-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

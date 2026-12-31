@@ -146,6 +146,12 @@
 
             <div class="order-result-row">
               <span>주문 상태</span>
+              <div class="order-result-row">
+                <span>입금 상태</span>
+                <strong class="order-status-badge">
+                  ${escapeHTML(data.payment_status || "입금대기")}
+                </strong>
+              </div>
               <strong class="order-status-badge">
                 ${escapeHTML(data.status)}
               </strong>

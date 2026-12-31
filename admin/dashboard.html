@@ -155,6 +155,14 @@
         >
         새로고침
         </button>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          id="cancelExpiredOrders"
+        >
+          미입금 만료 주문 정리
+        </button>
     </div>
 
     <!-- 주문 상태 필터 -->
@@ -240,6 +248,100 @@
     </div>
 
     </div>
+    <!-- ==================================
+        환불 관리
+    ================================== -->
+
+    <section class="admin-card">
+
+      <h2>환불 관리</h2>
+
+      <p class="admin-description">
+        무통장입금 환불 요청과 처리 상태를 관리하세요.
+      </p>
+
+      <form id="refundForm">
+
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="refundOrderId">주문번호</label>
+            <input
+              type="number"
+              id="refundOrderId"
+              min="1"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="refundReason">환불 사유</label>
+            <input
+              type="text"
+              id="refundReason"
+              maxlength="500"
+              required
+              placeholder="예: 고객 요청"
+            >
+          </div>
+
+          <div class="field">
+            <label for="refundBank">환불 은행</label>
+            <input id="refundBank" maxlength="50" required>
+          </div>
+
+          <div class="field">
+            <label for="refundAccount">환불 계좌번호</label>
+            <input id="refundAccount" maxlength="100" required>
+          </div>
+
+          <div class="field">
+            <label for="refundHolder">예금주</label>
+            <input id="refundHolder" maxlength="50" required>
+          </div>
+
+        </div>
+
+        <button type="submit" class="primary-btn">
+          환불 요청 등록
+        </button>
+
+        <p id="refundMessage" role="status"></p>
+
+      </form>
+
+      <hr style="margin:35px 0;border:0;border-top:1px solid #eaded6">
+
+      <h3>환불 내역</h3>
+
+      <button
+        type="button"
+        class="secondary-btn"
+        id="refreshRefunds"
+      >
+        환불 목록 새로고침
+      </button>
+
+      <div class="table-wrap">
+
+        <table>
+          <thead>
+            <tr>
+              <th>환불번호</th>
+              <th>주문번호</th>
+              <th>주문자</th>
+              <th>환불 금액</th>
+              <th>환불 상태</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+
+          <tbody id="refundRows"></tbody>
+        </table>
+
+      </div>
+
+    </section>
   </main>
 
   <script>
@@ -263,8 +365,57 @@
       })[char]);
     }
 
+    // ==========================================
+    // CSRF 토큰 관리
+    // ==========================================
+
+    let csrfToken = "";
+
+    async function loadCsrfToken() {
+      const response = await fetch("/api/csrf-token", {
+        credentials: "same-origin"
+      });
+
+      if (!response.ok) {
+        throw new Error("보안 토큰을 가져오지 못했습니다.");
+      }
+
+      const data = await response.json();
+
+      csrfToken = data.csrf_token;
+
+      if (!csrfToken) {
+        throw new Error("보안 토큰이 없습니다.");
+      }
+    }
+
+
+    // ==========================================
+    // 관리자 API 요청
+    // ==========================================
+
     async function api(url, options = {}) {
-      const response = await fetch(url, options);
+
+      const method = (options.method || "GET").toUpperCase();
+
+      const headers = new Headers(options.headers || {});
+
+      // POST, PUT, PATCH, DELETE 요청에 CSRF 토큰 추가
+      if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+
+        // 토큰이 없다면 먼저 발급
+        if (!csrfToken) {
+          await loadCsrfToken();
+        }
+
+        headers.set("X-CSRFToken", csrfToken);
+      }
+
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: "same-origin"
+      });
 
       if (response.status === 401) {
         location.href = "/admin/login";
@@ -679,6 +830,10 @@
             <p><strong>주문일:</strong> ${escapeHTML(order.created_at)}</p>
             <p><strong>주문자:</strong> ${escapeHTML(order.customer_name)}</p>
             <p><strong>연락처:</strong> ${escapeHTML(order.customer_phone)}</p>
+            <p>
+              <strong>입금자명:</strong>
+              ${escapeHTML(order.depositor_name || "미입력")}
+            </p>
         </div>
 
         <div class="order-detail-group">
@@ -710,6 +865,49 @@
         <div class="order-product-total">
             총 주문 금액: ${money(order.total_amount)}
         </div>
+        </div>
+
+        <!-- 입금 정보 -->
+
+        <div class="order-detail-group">
+
+          <h3>무통장입금 정보</h3>
+
+          <p>
+            <strong>입금자명:</strong>
+            ${escapeHTML(order.depositor_name || "미입력")}
+          </p>
+
+          <p>
+            <strong>입금 예정 금액:</strong>
+            ${money(order.total_amount)}
+          </p>
+
+          <p>
+            <strong>입금 상태:</strong>
+            ${escapeHTML(order.payment_status || "입금대기")}
+          </p>
+
+          <p>
+            <strong>입금확인 시각:</strong>
+            ${escapeHTML(order.paid_at || "아직 확인되지 않음")}
+          </p>
+
+          ${
+            order.payment_status !== "입금완료" &&
+            order.status !== "취소"
+              ? `
+                <button
+                  type="button"
+                  class="primary-btn"
+                  id="confirmPaymentBtn"
+                >
+                  입금확인
+                </button>
+              `
+              : ""
+          }
+
         </div>
 
         <div class="order-detail-group">
@@ -768,11 +966,127 @@
     modal.hidden = false;
     document.body.style.overflow = "hidden";
 
+    // ==========================================
+    // 미입금 만료 주문 정리
+    // ==========================================
+
+    document.getElementById("cancelExpiredOrders")
+      .addEventListener("click", async () => {
+
+        const confirmed = confirm(
+          "입금 기한이 지난 미입금 주문을 취소하고 재고를 복구할까요?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+
+          const result = await api(
+            "/api/admin/orders/cancel-expired",
+            {
+              method: "POST"
+            }
+          );
+
+          alert(result.message);
+
+          await loadOrders();
+          await loadProducts();
+
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
+    // ==========================================
+    // 입금확인 버튼 이벤트
+    // ==========================================
+
+    const confirmPaymentBtn =
+      document.getElementById("confirmPaymentBtn");
+
+    if (confirmPaymentBtn) {
+
+      confirmPaymentBtn.addEventListener("click", async () => {
+
+        const confirmed = confirm(
+          "은행 거래내역에서 실제 입금을 확인했나요?\n" +
+          "입금자명과 주문 금액을 확인한 경우에만 진행하세요."
+        );
+
+        if (!confirmed) return;
+
+        confirmPaymentBtn.disabled = true;
+
+        try {
+
+          await api(
+            `/api/admin/orders/${order.id}/confirm-payment`,
+            {
+              method: "POST"
+            }
+          );
+
+          alert("입금확인이 완료되었습니다.");
+
+          closeOrderModal();
+
+          await loadOrders();
+          await loadProducts();
+
+        } catch (error) {
+
+          console.error("입금확인 오류:", error);
+          alert(error.message);
+
+          confirmPaymentBtn.disabled = false;
+        }
+
+      });
+
+    }
+
     document.getElementById("saveOrderStatus")
         .addEventListener("click", () => saveOrderStatus(order.id));
 
     document.getElementById("saveShipping")
         .addEventListener("click", () => saveShipping(order.id));
+    }
+
+    // 입금확인 버튼
+    const confirmPaymentBtn =
+      document.getElementById("confirmPaymentBtn");
+
+    if (confirmPaymentBtn) {
+      confirmPaymentBtn.addEventListener("click", async () => {
+
+        const confirmed = confirm(
+          "은행 거래내역에서 실제 입금을 확인했나요?\n" +
+          "입금자명과 주문 금액을 확인한 경우에만 진행하세요."
+        );
+
+        if (!confirmed) return;
+
+        confirmPaymentBtn.disabled = true;
+
+        try {
+          await api(
+            `/api/admin/orders/${order.id}/confirm-payment`,
+            {
+              method: "POST"
+            }
+          );
+
+          alert("입금확인이 완료되었습니다.");
+
+          closeOrderModal();
+          await loadOrders();
+
+        } catch (error) {
+          alert(error.message);
+          confirmPaymentBtn.disabled = false;
+        }
+      });
     }
 
     // 주문 상태 저장
@@ -868,6 +1182,215 @@
 
     // 최초 주문 목록 로드
     loadOrders();
+
+    // ==========================================
+    // 환불 관리
+    // ==========================================
+
+    async function loadRefunds() {
+      try {
+        const refunds = await api("/api/admin/refunds");
+        renderRefunds(refunds);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    function renderRefunds(refunds) {
+      const tbody = document.getElementById("refundRows");
+      tbody.replaceChildren();
+
+      if (!refunds.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 6;
+        cell.textContent = "환불 내역이 없습니다.";
+
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+      }
+
+      refunds.forEach(refund => {
+        const row = document.createElement("tr");
+
+        const values = [
+          `#${refund.id}`,
+          `#${refund.order_id}`,
+          refund.customer_name,
+          money(refund.refund_amount),
+          refund.refund_status
+        ];
+
+        values.forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+
+        // 환불 상세보기 버튼
+        const detailButton = document.createElement("button");
+
+        detailButton.type = "button";
+        detailButton.className = "small-btn";
+        detailButton.textContent = "상세보기";
+
+        detailButton.addEventListener("click", () => {
+          openRefundDetail(refund);
+        });
+
+        actionCell.appendChild(detailButton);
+
+        if (refund.refund_status === "환불대기") {
+          const button = document.createElement("button");
+
+          button.type = "button";
+          button.className = "small-btn";
+          button.textContent = "환불완료";
+
+          button.addEventListener("click", () => {
+            completeRefund(refund.id);
+          });
+
+          actionCell.appendChild(button);
+        } else {
+          actionCell.textContent = "처리 완료";
+        }
+
+        row.appendChild(actionCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    async function completeRefund(refundId) {
+      const confirmed = confirm(
+        "실제로 고객 계좌에 환불금을 송금했나요?\n" +
+        "은행 거래내역에서 송금을 확인한 후 진행하세요."
+      );
+
+      if (!confirmed) return;
+
+      try {
+        await api(`/api/admin/refunds/${refundId}/complete`, {
+          method: "POST"
+        });
+
+        alert("환불완료 처리되었습니다.");
+
+        await loadRefunds();
+        await loadOrders();
+        await loadProducts();
+
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    document.getElementById("refundForm")
+      .addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const data = {
+          order_id: Number(document.getElementById("refundOrderId").value),
+          refund_reason: document.getElementById("refundReason").value.trim(),
+          refund_bank: document.getElementById("refundBank").value.trim(),
+          refund_account: document.getElementById("refundAccount").value.trim(),
+          refund_holder: document.getElementById("refundHolder").value.trim()
+        };
+
+        try {
+          await api("/api/admin/refunds", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+          });
+
+          document.getElementById("refundMessage").textContent =
+            "환불 요청이 등록되었습니다.";
+
+          event.target.reset();
+
+          await loadRefunds();
+          await loadOrders();
+
+        } catch (error) {
+          document.getElementById("refundMessage").textContent =
+            error.message;
+        }
+      });
+
+    document.getElementById("refreshRefunds")
+      .addEventListener("click", loadRefunds);
+
+    loadRefunds();
+
+    // ==========================================
+    // 환불 상세보기
+    // ==========================================
+
+    function openRefundDetail(refund) {
+
+      const details = [
+        `환불번호: #${refund.id}`,
+        `주문번호: #${refund.order_id}`,
+        `주문자: ${refund.customer_name}`,
+        `환불 금액: ${money(refund.refund_amount)}`,
+        `환불 사유: ${refund.refund_reason}`,
+        `환불 은행: ${refund.refund_bank}`,
+        `환불 계좌: ${refund.refund_account}`,
+        `예금주: ${refund.refund_holder}`,
+        `환불 상태: ${refund.refund_status}`,
+        `재고 복구: ${refund.stock_restored ? "완료" : "미복구"}`
+      ];
+
+      alert(details.join("\n"));
+
+      // 환불완료 + 재고 미복구 상태일 때만 복구 가능
+      if (
+        refund.refund_status === "환불완료" &&
+        !refund.stock_restored
+      ) {
+
+        const confirmed = confirm(
+          "반품된 상품을 실제로 확인했고 재판매 가능한 상태인가요?\n" +
+          "확인한 경우에만 재고를 복구하세요."
+        );
+
+        if (!confirmed) return;
+
+        restoreRefundStock(refund.id);
+      }
+    }
+
+    // ==========================================
+    // 환불 재고 복구
+    // ==========================================
+
+    async function restoreRefundStock(refundId) {
+
+      try {
+
+        const result = await api(
+          `/api/admin/refunds/${refundId}/restore-stock`,
+          {
+            method: "POST"
+          }
+        );
+
+        alert(result.message);
+
+        await loadRefunds();
+        await loadProducts();
+
+      } catch (error) {
+        alert(error.message);
+      }
+    }
   </script>
 
 </body>

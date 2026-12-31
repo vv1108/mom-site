@@ -280,6 +280,10 @@ function initShop() {
 
   const params = new URLSearchParams(location.search);
   const requestedCategory = params.get("category");
+  // 헤더 검색창에서 전달된 검색어 적용
+  const requestedSearch = params.get("search") || "";
+
+  searchInput.value = requestedSearch;
   const categories = ["전체", "뜨개", "도자기", "그림"];
 
   let category = categories.includes(requestedCategory)
@@ -751,6 +755,61 @@ function initCheckout() {
           <textarea id="buyer-message"></textarea>
         </div>
 
+        <!-- 무통장입금 -->
+
+        <section class="bank-payment-box">
+
+          <h3>🌷 결제 방법</h3>
+
+          <label class="payment-option">
+            <input
+              type="radio"
+              name="payment_method"
+              value="bank_transfer"
+              checked
+            >
+            무통장입금
+          </label>
+
+          <div class="form-group">
+            <label for="depositor-name">입금자명</label>
+
+            <input
+              type="text"
+              id="depositor-name"
+              required
+              maxlength="50"
+              placeholder="실제 입금하실 분의 이름"
+            >
+          </div>
+
+          <div class="bank-info">
+
+            <p>주문 접수 후 아래 계좌로 입금해 주세요.</p>
+
+            <div class="bank-info-row">
+              <span>은행</span>
+              <strong id="bankName">계좌 확인 중</strong>
+            </div>
+
+            <div class="bank-info-row">
+              <span>계좌번호</span>
+              <strong id="bankAccount">계좌 확인 중</strong>
+            </div>
+
+            <div class="bank-info-row">
+              <span>예금주</span>
+              <strong id="bankHolder">계좌 확인 중</strong>
+            </div>
+
+            <p class="bank-notice">
+              입금 확인 후 상품 제작 및 배송이 진행됩니다.
+            </p>
+
+          </div>
+
+        </section>
+
         <div class="checkout-notice">
           현재는 개발용 테스트 주문입니다.
           실제 결제는 진행되지 않습니다.
@@ -795,6 +854,39 @@ function initCheckout() {
     </div>
   `;
 
+  // =====================================
+  // 무통장입금 계좌 정보 가져오기
+  // =====================================
+
+  fetch("/api/payment/bank-info")
+    .then(response => {
+      if (!response.ok) {
+        throw new Error("계좌 정보를 불러오지 못했습니다.");
+      }
+
+      return response.json();
+    })
+    .then(data => {
+      document.getElementById("bankName").textContent =
+        data.bank_name || "미설정";
+
+      document.getElementById("bankAccount").textContent =
+        data.bank_account || "미설정";
+
+      document.getElementById("bankHolder").textContent =
+        data.bank_holder || "미설정";
+    })
+    .catch(error => {
+      console.error("계좌 정보 조회 오류:", error);
+
+      document.getElementById("bankName").textContent = "확인 필요";
+      document.getElementById("bankAccount").textContent = "확인 필요";
+      document.getElementById("bankHolder").textContent = "확인 필요";
+    });
+
+  // =====================================
+  // 기존 주문 폼 이벤트
+  // =====================================
   const form = document.getElementById("checkout-form");
   const submitButton = document.getElementById("order-submit");
   const message = document.getElementById("order-message");
@@ -810,6 +902,12 @@ function initCheckout() {
 
     const orderData = {
       customer_name: document.getElementById("buyer-name").value.trim(),
+
+      // 무통장입금 입금자명
+      depositor_name: document.getElementById("depositor-name").value.trim(),
+
+      payment_method: "bank_transfer",
+
       customer_phone: document.getElementById("buyer-phone").value.trim(),
       address: document.getElementById("buyer-address").value.trim(),
       address_detail: document.getElementById("buyer-detail").value.trim(),
@@ -823,10 +921,25 @@ function initCheckout() {
 
     try {
 
+      // CSRF 보안 토큰 가져오기
+      const tokenResponse = await fetch("/api/csrf-token", {
+        credentials: "same-origin"
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error("보안 토큰을 가져오지 못했습니다.");
+      }
+
+      const tokenData = await tokenResponse.json();
+      const csrfToken = tokenData.csrf_token;
+
+      // 주문 요청
       const response = await fetch("/api/orders", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken
         },
         body: JSON.stringify(orderData)
       });
@@ -934,11 +1047,79 @@ function initGlobalEvents() {
   }
 }
 
+// ==========================================
+// 헤더 검색창
+// ==========================================
+
+function initHeaderSearch() {
+
+  const toggle = document.querySelector(".search-toggle");
+  const panel = document.getElementById("headerSearchPanel");
+  const form = document.getElementById("headerSearchForm");
+  const input = document.getElementById("headerSearchInput");
+  const closeButton = document.querySelector(".header-search-close");
+
+  if (!toggle || !panel || !form || !input || !closeButton) {
+    return;
+  }
+
+  // 검색창 열기
+  function openSearch() {
+    panel.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-label", "검색창 닫기");
+    input.focus();
+  }
+
+  // 검색창 닫기
+  function closeSearch() {
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "검색창 열기");
+    toggle.focus();
+  }
+
+  // 검색 아이콘 클릭
+  toggle.addEventListener("click", () => {
+    if (panel.hidden) {
+      openSearch();
+    } else {
+      closeSearch();
+    }
+  });
+
+  // 닫기 버튼
+  closeButton.addEventListener("click", closeSearch);
+
+  // ESC 키
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !panel.hidden) {
+      closeSearch();
+    }
+  });
+
+  // 검색 실행
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const keyword = input.value.trim();
+
+    if (!keyword) {
+      input.focus();
+      return;
+    }
+
+    location.href =
+      `products.html?search=${encodeURIComponent(keyword)}`;
+  });
+}
+
 /* 실행 */
 
 document.addEventListener("DOMContentLoaded", async () => {
 
   initGlobalEvents();
+  initHeaderSearch();
 
   try {
     // Flask API에서 상품 데이터 가져오기

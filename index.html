@@ -27,10 +27,43 @@
         </nav>
 
         <div class="header-actions">
-          <a href="products.html" aria-label="상품 검색">⌕</a>
-          <a href="cart.html" aria-label="장바구니">
-            ♧ <span class="cart-count">0</span>
+
+          <!-- 검색 아이콘 -->
+          <button
+            type="button"
+            class="header-icon search-toggle"
+            aria-label="검색창 열기"
+            aria-expanded="false"
+            aria-controls="headerSearchPanel"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="10.8" cy="10.8" r="6.8"></circle>
+              <path d="M16 16L21 21"></path>
+            </svg>
+          </button>
+
+          <!-- 장바구니 아이콘 -->
+          <a href="cart.html" class="header-icon cart-icon" aria-label="장바구니">
+            <svg viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.7"
+                stroke-linecap="round" stroke-linejoin="round"
+                aria-hidden="true">
+              <path d="M4 8H20L19 21H5L4 8Z"></path>
+              <path d="M9 9V6A3 3 0 0 1 15 6V9"></path>
+            </svg>
+
+            <span class="cart-count">0</span>
           </a>
+
+          <!-- 기존 모바일 메뉴 -->
           <button
             class="menu-toggle"
             type="button"
@@ -39,6 +72,7 @@
           >
             ☰
           </button>
+
         </div>
       </div>
 
@@ -51,6 +85,36 @@
         <a href="products.html?category=그림">그림</a>
       </nav>
     </header>
+
+    <!-- 헤더 검색창 -->
+    <div class="header-search-panel" id="headerSearchPanel" hidden>
+
+      <form class="header-search-form" id="headerSearchForm">
+
+        <input
+          type="search"
+          id="headerSearchInput"
+          placeholder="어떤 작품을 찾으세요?"
+          aria-label="상품 검색어"
+          autocomplete="off"
+          required
+        >
+
+        <button type="submit" class="header-search-submit">
+          검색
+        </button>
+
+        <button
+          type="button"
+          class="header-search-close"
+          aria-label="검색창 닫기"
+        >
+          ✕
+        </button>
+
+      </form>
+
+    </div>
 
     <main>
       <section class="hero">
@@ -65,13 +129,21 @@
           <a href="products.html" class="btn btn-primary">작품 구경하기 ↗</a>
         </div>
 
+        <!-- 메인 감성 공방 배너 -->
         <div class="hero-art">
+
           <div class="hero-illustration">
-            <span>🌷</span>
-            <span>🏺</span>
-            <span>🧶</span>
+            <img
+              src="images/banner/main-banner.webp"
+              alt="꽃밥순자의 뜨개 소품과 도자기가 놓인 따뜻한 공방"
+              class="hero-banner-image"
+            >
           </div>
-          <div class="hero-sticker">made<br />with ♡</div>
+
+          <div class="hero-sticker">
+            made<br>with ♡
+          </div>
+
         </div>
       </section>
 
