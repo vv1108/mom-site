@@ -29,8 +29,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
-
-app = Flask(__name__)
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 
 # ==========================================
@@ -62,6 +61,9 @@ app.config.update(
 
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(
+        hours=int(os.getenv("ADMIN_SESSION_HOURS", "8"))
+    ),
 
     SESSION_COOKIE_SECURE=os.getenv(
         "COOKIE_SECURE", "false"
@@ -69,6 +71,14 @@ app.config.update(
 
     WTF_CSRF_TIME_LIMIT=3600
 )
+
+if os.getenv("TRUST_PROXY_HEADERS", "false").lower() == "true":
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_for=1,
+        x_proto=1,
+        x_host=1
+    )
 
 
 # ==========================================
@@ -109,6 +119,20 @@ def handle_csrf_error(error):
         "error": "보안 토큰이 만료되었거나 올바르지 않습니다."
     }), 400
 
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+
+    if os.getenv("FORCE_HTTPS", "false").lower() == "true":
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
+
+    return response
+
 DATABASE_DIR = BASE_DIR / "instance"
 DATABASE_DIR.mkdir(exist_ok=True)
 
@@ -128,11 +152,49 @@ def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
 
 def init_db():
     with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                price INTEGER NOT NULL,
+                stock INTEGER NOT NULL DEFAULT 0,
+                description TEXT DEFAULT '',
+                image TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT '판매중',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS product_images (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL,
+                image_url TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (product_id)
+                    REFERENCES products(id)
+                    ON DELETE CASCADE
+            )
+        """)
+
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_products_status
+            ON products(status)
+        """)
+
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_product_images_product
+            ON product_images(product_id)
+        """)
+
         # 주문 기본 정보
         conn.execute("""
             CREATE TABLE IF NOT EXISTS orders (
@@ -288,6 +350,7 @@ def admin_required(func):
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def admin_login():
 
     if request.method == "GET":
@@ -308,6 +371,7 @@ def admin_login():
     ):
         session.clear()
         session["admin_logged_in"] = True
+        session.permanent = True
 
         return jsonify({"success": True})
 
@@ -812,9 +876,15 @@ def create_order():
         ).hexdigest()
 
         # 입금 기한 설정
-        deadline_hours = int(
-            os.getenv("BANK_PAYMENT_DEADLINE_HOURS", "24")
-        )
+        try:
+            deadline_hours = int(
+                os.getenv("BANK_PAYMENT_DEADLINE_HOURS", "24")
+            )
+        except ValueError:
+            deadline_hours = 24
+
+        if deadline_hours < 1 or deadline_hours > 168:
+            deadline_hours = 24
 
         payment_due_at = (
             datetime.now(timezone.utc) + timedelta(hours=deadline_hours)
@@ -1158,6 +1228,7 @@ def update_order_shipping(order_id):
 # ==========================================
 
 @app.route("/api/orders/lookup", methods=["POST"])
+@csrf.exempt
 def lookup_order():
 
     data = request.get_json(silent=True) or {}
@@ -1683,5 +1754,33 @@ def restore_refund_stock(refund_id):
     finally:
         conn.close()
 
+
+_last_expired_cleanup = None
+
+@app.before_request
+def cleanup_expired_orders():
+    global _last_expired_cleanup
+
+    now = datetime.now(timezone.utc)
+
+    if (
+        _last_expired_cleanup is not None
+        and now - _last_expired_cleanup < timedelta(minutes=1)
+    ):
+        return None
+
+    _last_expired_cleanup = now
+
+    try:
+        cancel_expired_orders()
+    except Exception:
+        app.logger.exception("주문 만료 정리 배치 오류")
+
+    return None
+
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    )
