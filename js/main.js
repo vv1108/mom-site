@@ -625,7 +625,11 @@ function renderCart() {
       <div>
         ${items.map(({ product, quantity }) => `
           <div class="cart-item">
-            <div class="cart-item-image">${product.emoji}</div>
+            <div class="cart-item-image">
+             ${product.image
+              ? `<img src="${product.image}" alt="${product.name}">`
+              : product.emoji || "í ¼í¼·"}
+            </div>
 
             <div class="cart-item-info">
               <h3>${product.name}</h3>

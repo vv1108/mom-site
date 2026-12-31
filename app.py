@@ -113,11 +113,7 @@ def get_csrf_token():
 # CSRF 오류 처리
 # ==========================================
 
-@app.errorhandler(CSRFError)
-def handle_csrf_error(error):
-    return jsonify({
-        "error": "보안 토큰이 만료되었거나 올바르지 않습니다."
-    }), 400
+
 
 @app.after_request
 def add_security_headers(response):
@@ -143,6 +139,20 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+
+    app.logger.warning(
+        "CSRF 실패 사유: %s | 경로: %s | 메서드: %s",
+        error.description,
+        request.path,
+        request.method
+    )
+
+    return jsonify({
+        "error": "보안 토큰이 만료되었거나 올바르지 않습니다.",
+        "reason": error.description
+    }), 400
 
 # ==========================================
 # 데이터베이스
